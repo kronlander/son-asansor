@@ -357,12 +357,12 @@ export class ElevatorScene {
     tctx.fillText('TÜFEĞİNİ AL VE 50. KAT', 256, 152);
     tctx.fillText('ASANSÖRÜNE KOŞ!', 256, 184);
 
-    // Glowing 3D TV Screen centered on tv_unit.glb at (-4.95, y, -6.5)
+    // Glowing 3D TV Screen aligned cleanly in front of tv_unit.glb monitor
     const tvScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.12, 0.62),
+      new THREE.PlaneGeometry(1.02, 0.56),
       new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(tvCanvas) })
     );
-    tvScreen.position.set(-4.88, 1.28, -6.5);
+    tvScreen.position.set(-4.68, 1.02, -6.5);
     tvScreen.rotation.y = Math.PI / 2;
     this.apartmentIntroGroup.add(tvScreen);
 
@@ -381,7 +381,7 @@ export class ElevatorScene {
         () => {}
       );
     };
-    addAptProp('/models/tv_unit.glb', [-4.95, 0.0, -6.5], Math.PI / 2, 1.0);
+    addAptProp('/models/tv_unit.glb', [-4.95, 0.0, -6.5], Math.PI / 2, 1.2);
     addAptProp('/models/sofa.glb', [-2.2, 0.0, -6.8], -Math.PI / 2, 0.95);
     addAptProp('/models/bookshelf.glb', [-4.8, 0.0, -8.1], 0, 0.95);
     addAptProp('/models/window_curtain.glb', [-3.4, 0.6, -8.4], 0, 1.0);
