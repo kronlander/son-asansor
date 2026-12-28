@@ -109,13 +109,13 @@ export class ElevatorScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.toneMappingExposure = 1.05;
     container.appendChild(this.renderer.domElement);
 
     // Subtle PBR environment reflections without washing out dark horror shadows
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.18;
+    this.scene.environmentIntensity = 0.24;
     pmrem.dispose();
 
     this.buildLights();
@@ -128,12 +128,12 @@ export class ElevatorScene {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(container.clientWidth, Math.max(1, container.clientHeight)),
-      0.35,
-      0.3,
-      0.72
+      0.26,
+      0.25,
+      0.78
     );
     this.composer.addPass(bloomPass);
-    const filmPass = new FilmPass(0.14);
+    const filmPass = new FilmPass(0.08);
     this.composer.addPass(filmPass);
     this.composer.addPass(new OutputPass());
 

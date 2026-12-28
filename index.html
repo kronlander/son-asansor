@@ -126,18 +126,19 @@
       </div>
     </div>
 
-    <!-- Elevator Repair Panel -->
+    <!-- Elevator Cable & Fuse Repair Panel -->
     <div id="repair-panel" class="hidden">
       <div class="repair-header">
-        <span class="repair-alert">⚠ ASANSÖR ARIZASI • SİGORTA KUTUSU</span>
-        <span id="repair-left">3 Şalter Kaldı</span>
+        <span class="repair-alert">⚠ ASANSÖR ARIZASI • KABLOLARI BAĞLA</span>
+        <span id="repair-left">3 Kablo Kaldı</span>
       </div>
       <div class="repair-timer-track"><div id="repair-timer-bar"></div></div>
-      <div class="repair-switches">
-        <button class="breaker-btn" data-idx="0" type="button">SİGORTA 1<br/><span>[AÇ]</span></button>
-        <button class="breaker-btn" data-idx="1" type="button">SİGORTA 2<br/><span>[AÇ]</span></button>
-        <button class="breaker-btn" data-idx="2" type="button">SİGORTA 3<br/><span>[AÇ]</span></button>
+      <div id="wire-board" class="wire-board">
+        <svg id="wire-svg" class="wire-svg" viewBox="0 0 380 150"></svg>
+        <div id="wire-left-col" class="wire-col"></div>
+        <div id="wire-right-col" class="wire-col"></div>
       </div>
+      <div class="repair-hint">Soldaki kabloya tıkla, sağdaki aynı renge bağla</div>
     </div>
 
     <!-- Visitor Interrogation Panel (No, I'm Not a Human style) -->

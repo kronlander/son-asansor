@@ -114,7 +114,7 @@ export class ElevatorGame {
     window.addEventListener('keydown', (e) => {
       if (this.phase === 'menu' || this.phase === 'ending' || this.phase === 'jumpscare') return;
 
-      if (e.code === 'Space' || e.code === 'KeyE') {
+      if (e.code === 'Space' || e.key === ' ' || e.code === 'KeyE') {
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur?.();
         this.triggerCloseDoor();
@@ -211,7 +211,7 @@ export class ElevatorGame {
 
   public triggerCloseDoor(): void {
     if (this.phase === 'door_grab' || this.phase === 'ceiling_breach') {
-      this.struggleProgress = Math.min(100, this.struggleProgress + 24);
+      this.struggleProgress = Math.min(100, this.struggleProgress + 34);
       this.sound.playDoorBang();
       this.scene.addShake(0.05);
       return;
@@ -557,7 +557,7 @@ export class ElevatorGame {
     }
 
     if (this.phase === 'door_grab') {
-      this.struggleProgress -= 11 * dt;
+      this.struggleProgress -= 4.5 * dt;
       this.scene.setDoorOpenAmount(0.36 - (this.struggleProgress / 100) * 0.28);
       this.ui.onStruggleChange(true, 'KAPIYI TUTUYOR! KIRMAK İÇİN SPACE BAS!', Math.max(0, this.struggleProgress));
       this.ui.onDangerLevel(0.85);
@@ -579,7 +579,7 @@ export class ElevatorGame {
     }
 
     if (this.phase === 'ceiling_breach') {
-      this.struggleProgress -= 11 * dt;
+      this.struggleProgress -= 4.5 * dt;
       const breachAmt = Math.max(0.1, 1 - this.struggleProgress / 100);
       this.scene.setCeilingBreachAmount(breachAmt);
       this.ui.onStruggleChange(true, 'TAVANI DELİYOR! KİLİTLEMEK İÇİN SPACE BAS!', Math.max(0, this.struggleProgress));

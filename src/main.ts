@@ -19,7 +19,80 @@ const btnFlashlight = document.getElementById('btn-flashlight')!;
 const repairPanel = document.getElementById('repair-panel')!;
 const repairLeft = document.getElementById('repair-left')!;
 const repairTimerBar = document.getElementById('repair-timer-bar')!;
-const breakerBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.breaker-btn'));
+const wireLeftCol = document.getElementById('wire-left-col')!;
+const wireRightCol = document.getElementById('wire-right-col')!;
+const wireSvg = document.getElementById('wire-svg')!;
+
+const WIRE_DEFS = [
+  { id: 0, label: 'KIRMIZI', color: '#e53935' },
+  { id: 1, label: 'SARI', color: '#fbc02d' },
+  { id: 2, label: 'MAVİ', color: '#1e88e5' },
+];
+let selectedLeftWire: number | null = null;
+let connectedWires = new Set<number>();
+let wireBoardInitialized = false;
+
+function initWireBoard(): void {
+  selectedLeftWire = null;
+  connectedWires.clear();
+  wireSvg.innerHTML = '';
+  wireLeftCol.innerHTML = '';
+  wireRightCol.innerHTML = '';
+
+  const rightOrder = [0, 1, 2].sort(() => Math.random() - 0.5);
+
+  WIRE_DEFS.forEach((w, rowIdx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wire-node';
+    btn.textContent = w.label;
+    btn.style.background = w.color;
+    btn.dataset.row = String(rowIdx);
+    btn.addEventListener('click', () => {
+      btn.blur();
+      if (connectedWires.has(w.id)) return;
+      selectedLeftWire = w.id;
+      Array.from(wireLeftCol.children).forEach((c) => c.classList.remove('selected'));
+      btn.classList.add('selected');
+    });
+    wireLeftCol.appendChild(btn);
+  });
+
+  rightOrder.forEach((id, rowIdx) => {
+    const w = WIRE_DEFS[id];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wire-node';
+    btn.textContent = w.label;
+    btn.style.background = w.color;
+    btn.dataset.row = String(rowIdx);
+    btn.addEventListener('click', () => {
+      btn.blur();
+      if (selectedLeftWire === null || selectedLeftWire !== id || connectedWires.has(id)) return;
+      connectedWires.add(id);
+
+      const leftBtn = wireLeftCol.children[id] as HTMLElement;
+      leftBtn.classList.remove('selected');
+      leftBtn.classList.add('connected');
+      btn.classList.add('connected');
+
+      // Draw glowing SVG wire between left row (id) and right row (rowIdx)
+      const y1 = 22 + id * 52;
+      const y2 = 22 + rowIdx * 52;
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      line.setAttribute('d', `M 76 ${y1} C 160 ${y1}, 220 ${y2}, 304 ${y2}`);
+      line.setAttribute('stroke', w.color);
+      line.setAttribute('stroke-width', '6');
+      line.setAttribute('fill', 'none');
+      line.setAttribute('stroke-linecap', 'round');
+      wireSvg.appendChild(line);
+
+      selectedLeftWire = null;
+      game.flipRepairSwitch(id);
+    });
+    wireRightCol.appendChild(btn);
+  });
+}
 
 const strugglePanel = document.getElementById('struggle-panel')!;
 const struggleLabel = document.getElementById('struggle-label')!;
@@ -116,14 +189,15 @@ const game = new ElevatorGame(container, {
   onRepairStateChange: (active, switchesLeft, timeLeftPct) => {
     if (!active) {
       repairPanel.classList.add('hidden');
-      breakerBtns.forEach((b) => {
-        b.classList.remove('fixed');
-        b.querySelector('span')!.textContent = '[AÇ]';
-      });
+      wireBoardInitialized = false;
       return;
     }
+    if (!wireBoardInitialized) {
+      wireBoardInitialized = true;
+      initWireBoard();
+    }
     repairPanel.classList.remove('hidden');
-    repairLeft.textContent = `${switchesLeft} Şalter Kaldı`;
+    repairLeft.textContent = `${switchesLeft} Kablo Kaldı`;
     repairTimerBar.style.width = `${Math.max(0, Math.min(100, timeLeftPct))}%`;
   },
   onStruggleChange: (active, label, progressPct) => {
@@ -214,6 +288,7 @@ diffNightmareBtn.addEventListener('click', () => {
 });
 
 function startRun(): void {
+  (document.activeElement as HTMLElement | null)?.blur?.();
   mainMenu.classList.add('hidden');
   endingScreen.classList.add('hidden');
   hud.classList.remove('hidden');
@@ -230,16 +305,15 @@ document.getElementById('btn-menu')?.addEventListener('click', () => {
   game.returnToMenu();
 });
 
-btnCloseDoor.addEventListener('click', () => game.triggerCloseDoor());
-btnFlashlight.addEventListener('click', () => game.toggleFlashlight());
-
-breakerBtns.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const idx = Number(btn.dataset.idx);
-    btn.classList.add('fixed');
-    btn.querySelector('span')!.textContent = '[AÇIK ✓]';
-    game.flipRepairSwitch(idx);
-  });
+btnCloseDoor.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  btnCloseDoor.blur();
+  game.triggerCloseDoor();
+});
+btnFlashlight.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  btnFlashlight.blur();
+  game.toggleFlashlight();
 });
 
 btnInspectVisitor.addEventListener('click', () => {
