@@ -8,6 +8,7 @@ const endingScreen = document.getElementById('ending-screen')!;
 const dangerVignette = document.getElementById('danger-vignette')!;
 
 const hudFloor = document.getElementById('hud-floor')!;
+const hudZone = document.getElementById('hud-zone')!;
 const hudSaved = document.getElementById('hud-saved')!;
 const hudLocked = document.getElementById('hud-locked')!;
 const hudBattery = document.getElementById('hud-battery')!;
@@ -59,8 +60,9 @@ function syncBestRecord(): void {
 syncBestRecord();
 
 const game = new ElevatorGame(container, {
-  onFloorChange: (floor) => {
+  onFloorChange: (floor, zoneName) => {
     hudFloor.textContent = floor < 10 ? `0${floor}` : `${floor}`;
+    if (zoneName) hudZone.textContent = zoneName;
   },
   onStatsChange: (stats: GameStats) => {
     hudSaved.textContent = String(stats.savedCount);

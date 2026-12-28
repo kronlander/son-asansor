@@ -9,28 +9,24 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
 
 export function createBrushedMetalTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#4a5058';
+  ctx.fillStyle = '#585f68';
   ctx.fillRect(0, 0, 256, 256);
 
-  // Horizontal brushed streaks
-  for (let i = 0; i < 650; i++) {
+  for (let i = 0; i < 850; i++) {
     const y = Math.random() * 256;
-    const len = 20 + Math.random() * 110;
+    const len = 25 + Math.random() * 130;
     const x = Math.random() * 256;
-    const shade = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
-    ctx.fillStyle = shade;
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.09)';
     ctx.fillRect(x, y, len, 1);
   }
-
-  // Scratches & grime
-  for (let i = 0; i < 18; i++) {
-    ctx.strokeStyle = 'rgba(15,15,18,0.22)';
+  for (let i = 0; i < 24; i++) {
+    ctx.strokeStyle = 'rgba(10,12,15,0.28)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     const sx = Math.random() * 256;
     const sy = Math.random() * 256;
     ctx.moveTo(sx, sy);
-    ctx.lineTo(sx + (Math.random() - 0.5) * 45, sy + (Math.random() - 0.5) * 45);
+    ctx.lineTo(sx + (Math.random() - 0.5) * 50, sy + (Math.random() - 0.5) * 50);
     ctx.stroke();
   }
 
@@ -43,16 +39,14 @@ export function createBrushedMetalTexture(): THREE.CanvasTexture {
 
 export function createWoodPanelTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#3b2e26';
+  ctx.fillStyle = '#47362b';
   ctx.fillRect(0, 0, 256, 256);
 
-  for (let i = 0; i < 420; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(20,12,8,0.14)' : 'rgba(95,70,52,0.08)';
+  for (let i = 0; i < 520; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(20,12,8,0.16)' : 'rgba(110,82,60,0.1)';
     ctx.fillRect(Math.random() * 256, 0, 1 + Math.random() * 3, 256);
   }
-
-  // Panel seam
-  ctx.strokeStyle = 'rgba(10,8,6,0.55)';
+  ctx.strokeStyle = 'rgba(10,8,6,0.6)';
   ctx.lineWidth = 4;
   ctx.strokeRect(4, 4, 248, 248);
 
@@ -65,29 +59,110 @@ export function createWoodPanelTexture(): THREE.CanvasTexture {
 
 export function createWallpaperTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#2a2e29';
+  ctx.fillStyle = '#4e473c';
   ctx.fillRect(0, 0, 256, 256);
 
-  // Vertical stripes
   for (let x = 0; x < 256; x += 32) {
-    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.fillStyle = 'rgba(0,0,0,0.10)';
     ctx.fillRect(x, 0, 14, 256);
   }
+  // Baseboard molding at bottom
+  ctx.fillStyle = '#241e18';
+  ctx.fillRect(0, 230, 256, 26);
 
-  // Damp stains / grime near bottom & top
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, 'rgba(0,0,0,0.38)');
-  grad.addColorStop(0.25, 'rgba(0,0,0,0)');
-  grad.addColorStop(0.78, 'rgba(0,0,0,0)');
-  grad.addColorStop(1, 'rgba(8,10,8,0.65)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 256);
-
-  // Noise specks
   for (let i = 0; i < 900; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.03)';
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.03)';
     ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
   }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createClinicWallTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#aebec7';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subway tile grid
+  ctx.strokeStyle = 'rgba(40,55,65,0.28)';
+  ctx.lineWidth = 2;
+  for (let y = 0; y < 256; y += 32) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(256, y);
+    ctx.stroke();
+    const offset = (y / 32) % 2 === 0 ? 0 : 32;
+    for (let x = offset; x < 256; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + 32);
+      ctx.stroke();
+    }
+  }
+  // Lower teal wainscot band
+  ctx.fillStyle = 'rgba(35,88,105,0.35)';
+  ctx.fillRect(0, 175, 256, 81);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createHazardWallTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#323438';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Industrial concrete seams
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(2, 2, 252, 252);
+
+  // Yellow-black hazard stripe near bottom
+  ctx.fillStyle = '#c99418';
+  ctx.fillRect(0, 200, 256, 28);
+  ctx.fillStyle = '#141518';
+  for (let x = -32; x < 280; x += 28) {
+    ctx.beginPath();
+    ctx.moveTo(x, 200);
+    ctx.lineTo(x + 14, 200);
+    ctx.lineTo(x + 2, 228);
+    ctx.lineTo(x - 12, 228);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createConcreteWallTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#3c403a';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 1600; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.05)';
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+  }
+  // Dampness gradient
+  const grad = ctx.createLinearGradient(0, 140, 0, 256);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(10,14,10,0.65)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 140, 256, 116);
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
@@ -103,18 +178,36 @@ export function createTileFloorTexture(): THREE.CanvasTexture {
   for (let y = 0; y < 256; y += size) {
     for (let x = 0; x < 256; x += size) {
       const dark = ((x + y) / size) % 2 === 0;
-      ctx.fillStyle = dark ? '#17181b' : '#222428';
+      ctx.fillStyle = dark ? '#202328' : '#32363e';
       ctx.fillRect(x, y, size, size);
-      ctx.strokeStyle = '#0e0f12';
+      ctx.strokeStyle = '#121418';
       ctx.lineWidth = 2;
       ctx.strokeRect(x, y, size, size);
     }
   }
-  for (let i = 0; i < 500; i++) {
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  for (let i = 0; i < 600; i++) {
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
     ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
   }
 
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 10);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createWoodFloorTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#4a3829';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 32) {
+    ctx.fillStyle = y % 64 === 0 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.03)';
+    ctx.fillRect(0, y, 256, 30);
+    ctx.fillStyle = '#241a12';
+    ctx.fillRect(0, y + 30, 256, 2);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;

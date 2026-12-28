@@ -9,6 +9,7 @@ import {
   EncounterKind,
   EncounterPlan,
   EndingKind,
+  FLOOR_THEMES,
   GamePhase,
   GameStats,
   VisitorProfile,
@@ -35,7 +36,7 @@ const CHASE_LINES = [
 ];
 
 export interface GameUICallbacks {
-  onFloorChange: (floor: number) => void;
+  onFloorChange: (floor: number, zoneName?: string) => void;
   onStatsChange: (stats: GameStats) => void;
   onBatteryChange: (pct: number, on: boolean) => void;
   onSubtitle: (text: string | null, isWarning?: boolean) => void;
@@ -341,7 +342,8 @@ export class ElevatorGame {
     this.ui.onVisitorChange(null);
 
     this.scene.updateCorridorPlaque(plan.floor);
-    this.scene.applyFloorTheme(plan.floor);
+    const theme = this.scene.applyFloorTheme(plan.floor);
+    this.ui.onFloorChange(plan.floor, FLOOR_THEMES[theme].name);
 
     if (plan.kind === 'human') {
       this.stats.totalHumansEncountered++;

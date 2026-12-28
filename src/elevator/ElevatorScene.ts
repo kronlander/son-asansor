@@ -8,9 +8,13 @@ import { FilmPass } from 'three/examples/jsm/postprocessing/FilmPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   createBrushedMetalTexture,
+  createClinicWallTexture,
+  createConcreteWallTexture,
   createExitSignTexture,
+  createHazardWallTexture,
   createTileFloorTexture,
   createWallpaperTexture,
+  createWoodFloorTexture,
   createWoodPanelTexture,
 } from './TextureFactory';
 import { FLOOR_THEMES, FloorTheme } from './types';
@@ -61,6 +65,8 @@ export class ElevatorScene {
   private corridorSignTex!: THREE.CanvasTexture;
   private corridorWallMat!: THREE.MeshStandardMaterial;
   private corridorFloorMat!: THREE.MeshStandardMaterial;
+  private wallTextures!: Record<FloorTheme, THREE.CanvasTexture>;
+  private floorTextures!: Record<FloorTheme, THREE.CanvasTexture>;
   private corridorThemeLightMultiplier = 3.2;
   private themeGroups: Record<FloorTheme, THREE.Group> = {
     apartment: new THREE.Group(),
@@ -180,6 +186,8 @@ export class ElevatorScene {
     this.corridorLight = new THREE.PointLight(0xffd6a5, 3.8, 20, 1.2);
     this.corridorLight.position.set(0, 2.45, -3.5);
     this.corridorLight.castShadow = true;
+    this.corridorLight.shadow.mapSize.set(1024, 1024);
+    this.corridorLight.shadow.bias = -0.0005;
     this.corridorGroup.add(this.corridorLight);
 
     this.corridorFarLight = new THREE.PointLight(0xffaa66, 2.4, 18, 1.3);
@@ -201,14 +209,18 @@ export class ElevatorScene {
 
     const wallMat = new THREE.MeshStandardMaterial({
       map: woodTex,
-      roughness: 0.72,
+      bumpMap: woodTex,
+      bumpScale: 0.015,
+      roughness: 0.68,
       metalness: 0.15,
     });
     const trimMat = new THREE.MeshStandardMaterial({
       map: metalTex,
+      bumpMap: metalTex,
+      bumpScale: 0.01,
       color: 0x3b4048,
-      roughness: 0.42,
-      metalness: 0.78,
+      roughness: 0.36,
+      metalness: 0.82,
     });
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0x1a1c20,
@@ -315,9 +327,11 @@ export class ElevatorScene {
     // Sliding Steel Doors (opening width: 1.32 total, each door 0.68 wide)
     const doorMat = new THREE.MeshStandardMaterial({
       map: metalTex,
+      bumpMap: metalTex,
+      bumpScale: 0.012,
       color: 0x868d96,
-      metalness: 0.78,
-      roughness: 0.34,
+      metalness: 0.82,
+      roughness: 0.28,
     });
     this.leftDoor = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.06, 0.05), doorMat);
     this.leftDoor.position.set(-0.34, 1.03, -0.96);
@@ -375,17 +389,40 @@ export class ElevatorScene {
 
   private buildCorridor(): void {
     const wallTex = createWallpaperTexture();
+    const clinicTex = createClinicWallTexture();
+    const hazardTex = createHazardWallTexture();
+    const concreteTex = createConcreteWallTexture();
     const tileTex = createTileFloorTexture();
+    const woodFloorTex = createWoodFloorTexture();
+
+    this.wallTextures = {
+      apartment: wallTex,
+      clinic: clinicTex,
+      emergency: hazardTex,
+      abandoned: concreteTex,
+      basement: concreteTex,
+    };
+    this.floorTextures = {
+      apartment: woodFloorTex,
+      clinic: tileTex,
+      emergency: tileTex,
+      abandoned: tileTex,
+      basement: tileTex,
+    };
 
     this.corridorWallMat = new THREE.MeshStandardMaterial({
       map: wallTex,
-      roughness: 0.85,
-      metalness: 0.05,
+      bumpMap: wallTex,
+      bumpScale: 0.018,
+      roughness: 0.78,
+      metalness: 0.06,
     });
     this.corridorFloorMat = new THREE.MeshStandardMaterial({
-      map: tileTex,
-      roughness: 0.65,
-      metalness: 0.14,
+      map: woodFloorTex,
+      bumpMap: woodFloorTex,
+      bumpScale: 0.014,
+      roughness: 0.34,
+      metalness: 0.16,
     });
     const wallMat = this.corridorWallMat;
     const floorMat = this.corridorFloorMat;
@@ -555,7 +592,16 @@ export class ElevatorScene {
     this.corridorBulbMat.color.setHex(cfg.lightColor);
     this.corridorBulbMat.emissive.setHex(cfg.lightColor);
     this.corridorWallMat.color.setHex(cfg.wallTint);
+    this.corridorWallMat.map = this.wallTextures[theme];
+    this.corridorWallMat.bumpMap = this.wallTextures[theme];
+    this.corridorWallMat.needsUpdate = true;
+
     this.corridorFloorMat.color.setHex(cfg.floorTint);
+    this.corridorFloorMat.map = this.floorTextures[theme];
+    this.corridorFloorMat.bumpMap = this.floorTextures[theme];
+    this.corridorFloorMat.roughness = theme === 'clinic' || theme === 'emergency' ? 0.25 : 0.42;
+    this.corridorFloorMat.needsUpdate = true;
+
     this.corridorThemeLightMultiplier = cfg.lightIntensity;
 
     (Object.keys(this.themeGroups) as FloorTheme[]).forEach((k) => {

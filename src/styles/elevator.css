@@ -388,6 +388,15 @@ body {
   color: var(--amber);
 }
 
+.floor-pill .zone-tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #cfd6e2;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+
 .hud-stats {
   display: flex;
   gap: 10px;
