@@ -186,13 +186,14 @@ export class ElevatorGame {
     this.scene.setFogDensity(cfg.corridorFogDensity);
     this.scene.setDoorOpenAmount(0);
 
-    this.exactFloor = 50;
+    const startF = cfg.startFloor;
+    this.exactFloor = startF;
     this.flashlightOn = false;
     this.scene.setFlashlight(false);
     this.battery = 100;
 
     this.stats = {
-      currentFloor: 50,
+      currentFloor: startF,
       savedCount: 0,
       lockedOutCount: 0,
       monstersBlocked: 0,
@@ -209,28 +210,31 @@ export class ElevatorGame {
     this.knockbackVel = 0;
     this.dyingRig = null;
     this.dyingTimer = 0;
-    this.stops = this.generateStops(cfg.totalStops);
+    this.stops = this.generateStops(cfg.totalStops, startF);
     this.nextStopIndex = 0;
     this.currentEncounter = null;
-    this.breakdownFloors = [
-      33 + Math.floor(Math.random() * 5),
-      18 + Math.floor(Math.random() * 5),
-      7 + Math.floor(Math.random() * 3),
-    ];
-    this.ceilingBreachFloors = [25 + Math.floor(Math.random() * 6)];
+    this.breakdownFloors =
+      startF >= 100
+        ? [82, 61, 41, 22, 9]
+        : [
+            33 + Math.floor(Math.random() * 5),
+            18 + Math.floor(Math.random() * 5),
+            7 + Math.floor(Math.random() * 3),
+          ];
+    this.ceilingBreachFloors = startF >= 100 ? [68, 29] : [25 + Math.floor(Math.random() * 6)];
     this.scene.setBreakdownState(false);
     this.scene.setCeilingBreachAmount(0);
     this.scene.setDoorGrabHandVisible(false);
-    this.scene.setApartmentIntroVisible(true);
-    this.scene.applyFloorTheme(50);
+    this.scene.setApartmentIntroVisible(false);
+    this.scene.applyFloorTheme(startF);
     this.repairBoxOpened = false;
     this.phase = 'cinematic';
     this.phaseTimer = 0;
     this.sound.setAmbienceMoving(false);
     this.sound.playEASAlert();
 
-    this.scene.updateFloorDisplay(50, false);
-    this.ui.onFloorChange(50);
+    this.scene.updateFloorDisplay(startF, false);
+    this.ui.onFloorChange(startF, FLOOR_THEMES.apartment.name);
     this.ui.onStatsChange({ ...this.stats });
     this.ui.onBatteryChange(100, false);
     this.ui.onVisitorChange(null);
@@ -238,14 +242,15 @@ export class ElevatorGame {
     this.ui.onRepairStateChange(false, 0, 100);
     this.ui.onRepairPromptChange(false);
     this.ui.onStruggleChange(false, '', 0);
-    this.ui.onCinematicChange(true, 'boarding');
-    this.ui.onSubtitle('Evdeki TV\'den Acil Durum Yayını geliyor! Tüfeği alıp 50. kat asansörüne koş!', true);
+    this.ui.onCinematicChange(true, 'broadcast');
+    this.ui.onSubtitle(null);
     this.ui.onDoorStateChange(false, false);
     this.ui.onDangerLevel(0);
   }
 
   public skipCinematic(): void {
     if (this.phase !== 'cinematic') return;
+    const startF = DIFFICULTY_CONFIGS[this.difficulty].startFloor;
     this.ui.onCinematicChange(false, null);
     this.scene.setApartmentIntroVisible(false);
     this.scene.resetPlayerPosition();
@@ -254,7 +259,7 @@ export class ElevatorGame {
     this.sound.setAmbienceMoving(true);
     this.phase = 'descending';
     this.phaseTimer = 0;
-    this.ui.onSubtitle('50. kattan iniş başladı. İnsanları al, yaratıklara kapıyı kapat!', false);
+    this.ui.onSubtitle(`${startF}. kattan iniş başladı. İnsanları al, yaratıklara kapıyı kapat!`, false);
   }
 
   public returnToMenu(): void {
@@ -517,10 +522,10 @@ export class ElevatorGame {
     }
   }
 
-  private generateStops(totalStops: number): EncounterPlan[] {
-    // Pick unique floors between 48 and 2
+  private generateStops(totalStops: number, startFloor = 50): EncounterPlan[] {
+    // Pick unique floors between startFloor - 2 and 2
     const pool: number[] = [];
-    for (let f = 48; f >= 2; f--) pool.push(f);
+    for (let f = startFloor - 2; f >= 2; f--) pool.push(f);
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -801,12 +806,11 @@ export class ElevatorGame {
     }
 
     if (this.phase === 'cinematic') {
-      const totalDur = 13.5;
-      if (this.phaseTimer < totalDur) {
-        const picked = this.scene.setCinematicApartmentRun(this.phaseTimer / totalDur);
-        if (picked && this.phaseTimer < 7.8) {
-          this.sound.playSwitchClick();
-        }
+      if (this.phaseTimer < 4.5) {
+        this.ui.onCinematicChange(true, 'broadcast');
+      } else if (this.phaseTimer < 7.8) {
+        this.ui.onCinematicChange(true, 'boarding');
+        this.scene.setCinematicBoarding((this.phaseTimer - 4.5) / 3.3);
       } else {
         this.skipCinematic();
       }

@@ -140,6 +140,7 @@ export interface GameStats {
 export interface DifficultyConfig {
   label: string;
   desc: string;
+  startFloor: number;
   descentSpeedFloorsPerSec: number;
   totalStops: number;
   humanSpeed: number;
@@ -156,6 +157,7 @@ export const DIFFICULTY_CONFIGS: Record<Difficulty, DifficultyConfig> = {
   normal: {
     label: 'NORMAL',
     desc: '50. kattan 1. kata in. İnsanları içeri al, taklitçilere ve gölgelere karşı kapıyı zamanında kapat.',
+    startFloor: 50,
     descentSpeedFloorsPerSec: 2.3,
     totalStops: 14,
     humanSpeed: 2.35,
@@ -169,9 +171,10 @@ export const DIFFICULTY_CONFIGS: Record<Difficulty, DifficultyConfig> = {
   },
   nightmare: {
     label: 'KABUS',
-    desc: 'Daha karanlık koridorlar, daha hızlı yaratıklar, daha az süre. Sadece reflekslerine güvenenler için.',
-    descentSpeedFloorsPerSec: 2.8,
-    totalStops: 17,
+    desc: '100. kattan 1. kata cehennem inişi! Zifiri koridorlar, daha hızlı yaratıklar ve ikili tuzaklar.',
+    startFloor: 100,
+    descentSpeedFloorsPerSec: 3.6,
+    totalStops: 24,
     humanSpeed: 2.7,
     mimicWalkSpeed: 2.5,
     mimicSprintSpeed: 7.4,

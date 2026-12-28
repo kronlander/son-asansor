@@ -884,7 +884,7 @@ export class ElevatorScene {
   }
 
   public updateFloorDisplay(floor: number, danger = false): void {
-    const rounded = Math.max(1, Math.min(50, Math.round(floor)));
+    const rounded = Math.max(1, Math.min(100, Math.round(floor)));
     if (rounded === this.lastDisplayedFloor && !danger) return;
     this.lastDisplayedFloor = rounded;
 
@@ -897,7 +897,7 @@ export class ElevatorScene {
     ctx.strokeRect(4, 4, 248, 120);
 
     ctx.fillStyle = danger ? '#ff2a2a' : '#ff6b2b';
-    ctx.font = 'bold 76px monospace';
+    ctx.font = rounded >= 100 ? 'bold 64px monospace' : 'bold 76px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const text = rounded < 10 ? `0${rounded}` : `${rounded}`;
