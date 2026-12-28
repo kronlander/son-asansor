@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ElevatorScene } from './ElevatorScene';
 import { SoundEngine } from './SoundEngine';
-import { animateEntityRig, createEntityRig, EntityRig, setMimicFlashlightGlint, transformMimic } from './EntityBuilder';
+import { animateEntityRig, createEntityRig, EntityRig, revertMimicStagger, setMimicFlashlightGlint, transformMimic } from './EntityBuilder';
 import { pickRandomVisitor } from './VisitorData';
 import {
   DIFFICULTY_CONFIGS,
@@ -21,6 +21,9 @@ const HUMAN_LINES = [
   'Tanrı aşkına tut kapıyı, geliyorum!',
   'Yardım et, ışıklar gitti!',
   'Ne olur bekle, yalnız bırakma beni!',
+  'Merdivenler kilitli, tek çıkış bu asansör!',
+  'Üst katta çığlıklar duydum, acele et!',
+  'Karanlıkta bir şey beni takip ediyor!',
 ];
 
 const MIMIC_LINES = [
@@ -28,6 +31,8 @@ const MIMIC_LINES = [
   'Ben... komşunum... aç...',
   'Aşağı... inelim... beraber...',
   'Bana... bak... lütfen...',
+  'İçerisi... çok... sıcak mı?',
+  'Seninle... gelmek... istiyorum...',
 ];
 
 const CHASE_LINES = [
@@ -94,6 +99,9 @@ export class ElevatorGame {
   private visitorArrived = false;
   private strugglePresses = 0;
   private repairBoxOpened = false;
+  private staggerTimer = 0;
+  private dyingRig: EntityRig | null = null;
+  private dyingTimer = 0;
   private keys = new Set<string>();
 
   private animFrameId = 0;
@@ -183,7 +191,10 @@ export class ElevatorGame {
     };
 
     this.scene.resetPlayerPosition();
-    this.scene.setGunVisible(true);
+    this.scene.setGunVisible(false);
+    this.staggerTimer = 0;
+    this.dyingRig = null;
+    this.dyingTimer = 0;
     this.stops = this.generateStops(cfg.totalStops);
     this.nextStopIndex = 0;
     this.currentEncounter = null;
@@ -242,7 +253,9 @@ export class ElevatorGame {
   }
 
   public shootWeapon(): void {
-    if (this.phase === 'menu' || this.phase === 'ending' || this.phase === 'jumpscare') return;
+    if (this.phase !== 'door_open' && this.phase !== 'door_grab' && this.phase !== 'ceiling_breach') {
+      return;
+    }
     if (this.stats.ammo <= 0) {
       this.sound.playDryFire();
       this.ui.onSubtitle('Mermi bitti! Kapıyı kapatmak zorundasın!', true);
@@ -258,12 +271,13 @@ export class ElevatorGame {
       this.strugglePresses = 3;
       this.ui.onStruggleChange(false, '', 0);
       this.scene.setCeilingBreachAmount(0);
+      this.scene.setGunVisible(false);
       this.sound.setAmbienceMoving(true);
       this.ui.onDoorStateChange(false, false);
       this.ui.onDangerLevel(0);
       this.stats.monstersKilled++;
       this.ui.onStatsChange({ ...this.stats });
-      this.ui.onSubtitle('Tavandaki yaratığı vurdun! İniş devam ediyor.', false);
+      this.ui.onSubtitle('Tavandaki yaratığı geri püskürttün!', false);
       this.phase = 'descending';
       this.phaseTimer = 0;
       return;
@@ -274,12 +288,13 @@ export class ElevatorGame {
       this.ui.onStruggleChange(false, '', 0);
       this.scene.setDoorOpenAmount(0);
       this.scene.setCloseButtonPressed(false);
+      this.scene.setGunVisible(false);
       this.stats.monstersKilled++;
       this.clearActiveEntities();
       this.currentEncounter = null;
       this.ui.onStatsChange({ ...this.stats });
       this.ui.onDangerLevel(0);
-      this.ui.onSubtitle('Kapıyı tutan yaratığı vurdun!', false);
+      this.ui.onSubtitle('Kapıyı tutan yaratığı geri savurdun!', false);
       this.phase = 'descending';
       this.phaseTimer = 0;
       this.sound.setAmbienceMoving(true);
@@ -290,11 +305,12 @@ export class ElevatorGame {
       const enc = this.currentEncounter;
       // Check chaser first in chase encounter
       if (enc.kind === 'chase' && this.chaserRig) {
-        this.scene.scene.remove(this.chaserRig.group);
-        this.chaserRig = null;
+        this.chaserRig.group.position.z -= 4.5;
+        revertMimicStagger(this.chaserRig);
+        this.staggerTimer = 2.6;
         this.stats.monstersKilled++;
         this.ui.onStatsChange({ ...this.stats });
-        this.ui.onSubtitle('Peşindeki yaratığı vurdun!', false);
+        this.ui.onSubtitle('GERİ SAVRULDU! HEMEN KAPIYI KAPAT [SPACE]!', true);
         return;
       }
 
@@ -304,23 +320,26 @@ export class ElevatorGame {
           (enc.kind === 'blackout' && enc.blackoutThreat === 'human') ||
           (enc.kind === 'visitor' && Boolean(enc.visitorProfile?.isHuman));
 
-        this.scene.scene.remove(this.primaryRig.group);
-        this.primaryRig = null;
-        this.primaryResolved = true;
         this.ui.onVisitorChange(null);
 
         if (isHuman) {
+          // Innocent human collapses to the floor with 3D death animation!
+          this.dyingRig = this.primaryRig;
+          this.dyingTimer = 0;
+          this.primaryRig = null;
+          this.primaryResolved = true;
           this.stats.innocentsShot++;
           this.ui.onStatsChange({ ...this.stats });
           this.ui.onSubtitle('EYVAH! Masum bir insanı vurdun! Polis bunu öğrenecek...', true);
         } else {
+          // Monster gets knocked back, reverts to normal form for 2.6s -> MUST close door!
+          this.primaryRig.group.position.z = Math.max(-11.5, this.primaryRig.group.position.z - 4.5);
+          revertMimicStagger(this.primaryRig);
+          this.staggerTimer = 2.6;
           this.stats.monstersKilled++;
           this.ui.onStatsChange({ ...this.stats });
-          this.ui.onSubtitle('Yaratığı tüfekle indirdin!', false);
+          this.ui.onSubtitle('GERİ SAVRULDU! NORMAL FORMUNA DÖNDÜ — HEMEN KAPIYI KAPAT [SPACE]!', true);
         }
-        setTimeout(() => {
-          if (this.phase === 'door_open') this.triggerCloseDoor();
-        }, 450);
       }
     }
   }
@@ -458,6 +477,11 @@ export class ElevatorGame {
   }
 
   private clearActiveEntities(): void {
+    if (this.dyingRig) {
+      this.scene.scene.remove(this.dyingRig.group);
+      this.dyingRig = null;
+    }
+    this.staggerTimer = 0;
     if (this.primaryRig) {
       this.scene.scene.remove(this.primaryRig.group);
       this.primaryRig = null;
@@ -472,7 +496,8 @@ export class ElevatorGame {
     this.clearActiveEntities();
     this.currentEncounter = plan;
     this.primaryResolved = false;
-    this.visitorArrived = false;
+    this.staggerTimer = 0;
+    this.dyingRig = null;
     this.stalkerTimer = 0;
     this.stepSoundTimer = 0;
     this.ui.onVisitorChange(null);
@@ -573,6 +598,21 @@ export class ElevatorGame {
       if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) dz += 1;
       this.scene.movePlayer(dx, dz, dt);
     }
+
+    // Animate dying human collapsing to the floor
+    if (this.dyingRig) {
+      this.dyingTimer += dt;
+      const t = Math.min(1, this.dyingTimer / 0.45);
+      this.dyingRig.group.rotation.x = -t * (Math.PI / 2);
+      this.dyingRig.group.position.y = t * 0.12;
+    }
+
+    // Only show shotgun during active door/breach/grab threats
+    const showGun =
+      this.phase === 'door_open' ||
+      this.phase === 'door_grab' ||
+      this.phase === 'ceiling_breach';
+    this.scene.setGunVisible(showGun);
 
     this.updatePhase(dt);
 
@@ -766,12 +806,20 @@ export class ElevatorGame {
     }
 
     if (this.phase === 'jumpscare') {
+      const t = Math.min(1, this.phaseTimer / 0.25);
+      this.scene.setDangerEmergency(1, this.totalTime * 2);
       if (this.primaryRig) {
+        // Lunge straight at camera with arms raised!
+        const lungeZ = -0.95 + t * 0.72;
         this.primaryRig.group.position.set(
-          (Math.random() - 0.5) * 0.12,
-          0.08 + (Math.random() - 0.5) * 0.08,
-          -0.25
+          (Math.random() - 0.5) * 0.09,
+          0.08 + (Math.random() - 0.5) * 0.07,
+          lungeZ
         );
+        const parts = this.primaryRig.monsterParts || this.primaryRig.humanParts;
+        if (parts.armL) parts.armL.rotation.x = -1.65;
+        if (parts.armR) parts.armR.rotation.x = -1.65;
+        if (parts.head) parts.head.rotation.z = Math.sin(this.totalTime * 35) * 0.25;
       }
       if (this.phaseTimer >= 1.4) {
         this.phase = 'ending';
@@ -791,6 +839,28 @@ export class ElevatorGame {
     if (enc.kind === 'empty') {
       if (this.phaseTimer >= 3.4 && this.phase === 'door_open') {
         this.triggerCloseDoor();
+      }
+      return;
+    }
+
+    // If monster was staggered by shotgun, count down recovery timer
+    if (this.staggerTimer > 0) {
+      this.staggerTimer -= dt;
+      if (this.primaryRig) {
+        animateEntityRig(this.primaryRig, this.totalTime, 0, dt);
+        this.primaryRig.group.position.z -= 0.35 * dt;
+      }
+      if (this.staggerTimer <= 0) {
+        // Recovered! Transforms back and charges at lethal speed!
+        this.ui.onSubtitle('TOPARLANDI! ÇOK GEÇ!', true);
+        if (this.primaryRig) {
+          transformMimic(this.primaryRig);
+          this.primaryRig.group.position.z = -1.05;
+          this.triggerJumpscare(this.primaryRig);
+        } else if (this.chaserRig) {
+          transformMimic(this.chaserRig);
+          this.triggerJumpscare(this.chaserRig);
+        }
       }
       return;
     }

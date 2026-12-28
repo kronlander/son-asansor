@@ -165,6 +165,18 @@ export function transformMimic(rig: EntityRig): void {
   }
 }
 
+/** Knockback stagger: briefly reverts mimic back to human form before it recovers */
+export function revertMimicStagger(rig: EntityRig): void {
+  rig.transformed = false;
+  if (rig.monsterParts) {
+    rig.monsterParts.root.visible = false;
+    rig.humanParts.root.visible = true;
+  }
+  if (rig.auraLight) {
+    rig.auraLight.intensity = 0;
+  }
+}
+
 /** Under direct flashlight beam, disguised mimic pupils glint crimson */
 export function setMimicFlashlightGlint(rig: EntityRig, active: boolean): void {
   if (rig.kind !== 'mimic' || rig.transformed) return;

@@ -105,6 +105,54 @@ export const VISITOR_PROFILES: VisitorProfile[] = [
       },
     ],
   },
+  {
+    name: 'Hakan Bey (Emekli Öğretmen)',
+    isHuman: true,
+    openingLine: 'Evladım lütfen! Astım ilacım aşağıda arabada kaldı, nefesim daralıyor!',
+    inspectClue: 'Elinde gerçekten bir anahtarlık var, elleri yaşlılıktan ve korkudan titriyor.',
+    questions: [
+      {
+        prompt: 'Kaçıncı katta oturuyordun?',
+        answer: '19. kat, daire 4. Yıllardır buradayım, beni tanırsın!',
+      },
+      {
+        prompt: 'Koridorda ne duydun?',
+        answer: 'Üst kattaki kapıların teker teker vurulduğunu duydum, çok korkunçtu!',
+      },
+    ],
+  },
+  {
+    name: 'Elif (?)',
+    isHuman: false,
+    openingLine: 'Merhaba. Yukarı mı çıkıyorsun? Benim katım hep aynı.',
+    inspectClue: 'Tırnakları kapkara ve parmakları normalden bir boğum daha uzun.',
+    questions: [
+      {
+        prompt: 'Asansör aşağı iniyor, farkında değil misin?',
+        answer: 'Yukarı... aşağı... fark etmez. Sen de benimle kalacaksın.',
+      },
+      {
+        prompt: 'Neden karanlıkta bekliyordun?',
+        answer: 'Işıklar yanarken yaklaşamıyorum. Şimdi binmek istiyorum.',
+      },
+    ],
+  },
+  {
+    name: 'Kurye (Can)',
+    isHuman: true,
+    openingLine: 'Abi Allah aşkına tut kapıyı! Sipariş bırakmaya geldim, bina kilitlendi!',
+    inspectClue: 'Üzerinde ıslak yağmurluk var, terlemiş ve gerçekten panik halinde.',
+    questions: [
+      {
+        prompt: 'Kime sipariş getirdin?',
+        answer: '32. katta Daire 7! Kimse kapıyı açmadı, sonra elektrikler kesildi!',
+      },
+      {
+        prompt: 'Yanında başka biri var mı?',
+        answer: 'Merdivenlerin orada uzun bir gölge gördüm, koşarak buraya geldim!',
+      },
+    ],
+  },
 ];
 
 export function pickRandomVisitor(): VisitorProfile {
