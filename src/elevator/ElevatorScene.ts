@@ -59,6 +59,13 @@ export class ElevatorScene {
   private corridorWallMat!: THREE.MeshStandardMaterial;
   private corridorFloorMat!: THREE.MeshStandardMaterial;
   private corridorThemeLightMultiplier = 3.2;
+  private themeGroups: Record<FloorTheme, THREE.Group> = {
+    apartment: new THREE.Group(),
+    clinic: new THREE.Group(),
+    emergency: new THREE.Group(),
+    abandoned: new THREE.Group(),
+    basement: new THREE.Group(),
+  };
 
   private floorDisplayCanvas!: HTMLCanvasElement;
   private floorDisplayCtx!: CanvasRenderingContext2D;
@@ -295,23 +302,43 @@ export class ElevatorScene {
     this.rightDoor.receiveShadow = true;
     this.cabGroup.add(this.rightDoor);
 
-    // Physical 3D Button Panel on right jamb
+    // Physical 3D Realistic Elevator Button Panel on right jamb
     const panel = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.42, 0.04),
-      new THREE.MeshStandardMaterial({ color: 0x1a1c20, metalness: 0.8, roughness: 0.3 })
+      new THREE.BoxGeometry(0.22, 0.58, 0.035),
+      new THREE.MeshStandardMaterial({ color: 0x22262d, metalness: 0.85, roughness: 0.25 })
     );
     panel.position.set(0.84, 1.18, -0.92);
     this.cabGroup.add(panel);
 
+    // Small glowing floor button matrix on panel
+    const dotGeo = new THREE.BoxGeometry(0.024, 0.02, 0.012);
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0x555c68 });
+    const activeDotMat = new THREE.MeshBasicMaterial({ color: 0xffaa44 });
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 3; c++) {
+        const b = new THREE.Mesh(dotGeo, r === 1 && c === 1 ? activeDotMat : dotMat);
+        b.position.set(0.79 + c * 0.048, 1.38 - r * 0.042, -0.898);
+        this.cabGroup.add(b);
+      }
+    }
+
+    // Center rubber door seal on left door edge
+    const seal = new THREE.Mesh(
+      new THREE.BoxGeometry(0.022, 2.06, 0.056),
+      new THREE.MeshStandardMaterial({ color: 0x0e0f12, roughness: 0.9 })
+    );
+    seal.position.set(0.335, 0, 0);
+    this.leftDoor.add(seal);
+
     this.closeBtnMat = new THREE.MeshStandardMaterial({
       color: 0xcc2222,
       emissive: 0xaa1111,
-      emissiveIntensity: 1.2,
-      roughness: 0.3,
+      emissiveIntensity: 1.4,
+      roughness: 0.25,
     });
-    this.closeBtnMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.03, 18), this.closeBtnMat);
+    this.closeBtnMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.03, 18), this.closeBtnMat);
     this.closeBtnMesh.rotation.x = Math.PI / 2;
-    this.closeBtnMesh.position.set(0.84, 1.12, -0.895);
+    this.closeBtnMesh.position.set(0.84, 1.02, -0.895);
     this.cabGroup.add(this.closeBtnMesh);
 
     this.scene.add(this.cabGroup);
@@ -501,6 +528,10 @@ export class ElevatorScene {
     this.corridorWallMat.color.setHex(cfg.wallTint);
     this.corridorFloorMat.color.setHex(cfg.floorTint);
     this.corridorThemeLightMultiplier = cfg.lightIntensity;
+
+    (Object.keys(this.themeGroups) as FloorTheme[]).forEach((k) => {
+      this.themeGroups[k].visible = k === theme;
+    });
     return theme;
   }
 
@@ -582,12 +613,29 @@ export class ElevatorScene {
     // Security camera in upper right corner of cab
     placeModel('/models/security_cam.glb', this.cabGroup, [0.92, 2.22, -0.78], -Math.PI * 0.75, 0.75);
 
-    // Corridor Blender 3D props
+    // Corridor Blender 3D props (shared + per-theme distinct props!)
     placeModel('/models/corridor_cage_lamp.glb', this.corridorGroup, [0.0, 2.62, -4.5], 0, 1.0);
     placeModel('/models/corridor_cage_lamp.glb', this.corridorGroup, [0.0, 2.62, -10.5], 0, 1.0);
-    placeModel('/models/radiator.glb', this.corridorGroup, [1.28, 0.0, -5.8], -Math.PI / 2, 0.9);
-    placeModel('/models/storage_crate.glb', this.corridorGroup, [-1.12, 0.0, -7.8], 0.35, 0.85);
     placeModel('/models/apartment_door.glb', this.corridorGroup, [0.0, 0.0, -16.9], 0, 1.0);
+
+    Object.values(this.themeGroups).forEach((g) => this.corridorGroup.add(g));
+
+    // Apartment theme props
+    placeModel('/models/coat_rack.glb', this.themeGroups.apartment, [-1.18, 0.0, -6.2], 0.4, 0.95);
+    placeModel('/models/shoes_mat.glb', this.themeGroups.apartment, [-1.05, 0.01, -5.0], Math.PI / 2, 1.0);
+    placeModel('/models/radiator.glb', this.themeGroups.apartment, [1.28, 0.0, -5.8], -Math.PI / 2, 0.9);
+    placeModel('/models/wall_frame.glb', this.themeGroups.apartment, [1.4, 1.45, -4.2], -Math.PI / 2, 1.1);
+
+    // Clinic theme props
+    placeModel('/models/coffee_table.glb', this.themeGroups.clinic, [1.05, 0.0, -6.4], 0, 0.9);
+    placeModel('/models/ceiling_lamp.glb', this.themeGroups.clinic, [0.0, 2.55, -7.2], 0, 1.2);
+
+    // Emergency & Abandoned & Basement props
+    placeModel('/models/storage_crate.glb', this.themeGroups.emergency, [-1.1, 0.0, -7.2], 0.3, 0.9);
+    placeModel('/models/storage_crate.glb', this.themeGroups.abandoned, [-1.12, 0.0, -6.6], 0.55, 1.0);
+    placeModel('/models/storage_crate.glb', this.themeGroups.abandoned, [1.08, 0.0, -8.5], -0.4, 0.85);
+    placeModel('/models/storage_crate.glb', this.themeGroups.basement, [-1.1, 0.0, -5.8], 0.2, 1.1);
+    placeModel('/models/radiator.glb', this.themeGroups.basement, [1.28, 0.0, -7.5], -Math.PI / 2, 1.0);
   }
 
   public setBreakdownState(broken: boolean): void {

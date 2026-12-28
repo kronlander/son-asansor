@@ -17,6 +17,11 @@ export interface EntityRig {
 
 const loader = new GLTFLoader();
 const gltfCache = new Map<string, GLTF>();
+let sharedLocomotionClips: {
+  idle?: THREE.AnimationClip;
+  walk?: THREE.AnimationClip;
+  run?: THREE.AnimationClip;
+} = {};
 
 const MODEL_CONFIGS: Record<string, { rotY: number; scale: number }> = {
   '/models/Michelle.glb': { rotY: 0, scale: 1.0 },
@@ -25,14 +30,20 @@ const MODEL_CONFIGS: Record<string, { rotY: number; scale: number }> = {
   '/models/horror_stalker.glb': { rotY: Math.PI, scale: 1.0 },
 };
 
-const OUTFIT_TINTS = [
-  0xffffff, // Original
-  0xa8c8ff, // Cool blue tint
-  0xffb8a8, // Warm rust/red tint
-  0xb8e0b8, // Olive/sage tint
-  0xe8d0ff, // Lavender/plum tint
-  0xffdfa8, // Amber/tan tint
+const REALISTIC_TINTS = [
+  0xd8d4ce, // Natural desaturated civilian
+  0x9fb2c4, // Slate blue jacket
+  0xbca89a, // Warm beige/brown coat
+  0x9aa89b, // Olive/sage parka
+  0xb8a0a0, // Muted burgundy/wool
+  0x8e939b, // Charcoal grey
 ];
+
+function stripPositionTracks(clip: THREE.AnimationClip): THREE.AnimationClip {
+  const cloned = clip.clone();
+  cloned.tracks = cloned.tracks.filter((t) => !t.name.endsWith('.position'));
+  return cloned;
+}
 
 function preloadModels(): void {
   Object.keys(MODEL_CONFIGS).forEach((url) => {
@@ -46,6 +57,19 @@ function preloadModels(): void {
           }
         });
         gltfCache.set(url, gltf);
+
+        // Extract clean non-dancing locomotion clips from Soldier.glb
+        if (url === '/models/Soldier.glb' && gltf.animations.length > 0) {
+          const find = (kw: string) => gltf.animations.find((c) => c.name.toLowerCase() === kw);
+          const idle = find('idle');
+          const walk = find('walk');
+          const run = find('run');
+          sharedLocomotionClips = {
+            idle: idle ? stripPositionTracks(idle) : undefined,
+            walk: walk ? stripPositionTracks(walk) : undefined,
+            run: run ? stripPositionTracks(run) : undefined,
+          };
+        }
       },
       undefined,
       () => {
@@ -57,34 +81,24 @@ function preloadModels(): void {
 
 preloadModels();
 
-function findClip(clips: THREE.AnimationClip[], keywords: string[]): THREE.AnimationClip | undefined {
-  for (const kw of keywords) {
-    const found = clips.find((c) => c.name.toLowerCase().includes(kw));
-    if (found) return found;
-  }
-  return clips[0];
-}
-
 function playAnim(rig: EntityRig, key: 'idle' | 'walk' | 'run'): void {
   if (!rig.mixer || rig.currentAction === key) return;
   const next = rig.actions[key] || rig.actions.walk || rig.actions.idle;
   if (!next) return;
   const prev = rig.currentAction ? rig.actions[rig.currentAction] : undefined;
   if (prev && prev !== next) {
-    prev.fadeOut(0.2);
+    prev.fadeOut(0.18);
   }
-  next.reset().fadeIn(0.2).play();
+  next.reset().fadeIn(0.18).play();
   rig.currentAction = key;
 }
 
 export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler'): EntityRig {
   const group = new THREE.Group();
-  let url = '/models/Michelle.glb';
+  let url = '/models/Soldier.glb';
 
-  if (kind === 'human') {
+  if (kind === 'human' || kind === 'mimic') {
     url = Math.random() > 0.45 ? '/models/Michelle.glb' : '/models/Soldier.glb';
-  } else if (kind === 'mimic') {
-    url = Math.random() > 0.5 ? '/models/Michelle.glb' : '/models/Soldier.glb';
   } else if (kind === 'crawler') {
     url = '/models/horror_crawler.glb';
   } else if (kind === 'stalker') {
@@ -100,8 +114,8 @@ export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler')
   let modelRoot: THREE.Object3D;
   let auraLight: THREE.PointLight | undefined;
 
-  const outfitTint = OUTFIT_TINTS[Math.floor(Math.random() * OUTFIT_TINTS.length)];
-  const heightVariation = kind === 'human' ? 0.94 + Math.random() * 0.11 : 1.0;
+  const outfitTint = REALISTIC_TINTS[Math.floor(Math.random() * REALISTIC_TINTS.length)];
+  const heightVariation = kind === 'human' ? 0.95 + Math.random() * 0.09 : 1.0;
 
   if (cached) {
     modelRoot = SkeletonUtils.clone(cached.scene);
@@ -110,7 +124,7 @@ export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler')
 
     modelRoot.traverse((obj) => {
       const n = obj.name.toLowerCase();
-      if (!headBone && (n.includes('head') || n === 'mixamorighead')) {
+      if (!headBone && (n.includes('head') && !n.includes('end'))) {
         headBone = obj;
       }
       if ((obj as THREE.Mesh).isMesh) {
@@ -127,7 +141,7 @@ export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler')
           });
         } else if (mesh.material) {
           const cloned = (mesh.material as THREE.Material).clone() as THREE.MeshStandardMaterial;
-          if (cloned.color && outfitTint !== 0xffffff) {
+          if (cloned.color) {
             cloned.color.multiply(new THREE.Color(outfitTint));
           }
           mesh.material = cloned;
@@ -135,14 +149,20 @@ export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler')
       }
     });
 
-    if (cached.animations && cached.animations.length > 0) {
+    // Always use Soldier's clean Idle/Walk/Run clips (never Michelle's SambaDance!)
+    if (url.includes('Soldier') || url.includes('Michelle')) {
       mixer = new THREE.AnimationMixer(modelRoot);
-      const idleClip = findClip(cached.animations, ['idle']);
-      const walkClip = findClip(cached.animations, ['walk']);
-      const runClip = findClip(cached.animations, ['run', 'sprint']);
-      if (idleClip) actions.idle = mixer.clipAction(idleClip);
-      if (walkClip) actions.walk = mixer.clipAction(walkClip);
-      if (runClip) actions.run = mixer.clipAction(runClip);
+      const clips = url.includes('Soldier')
+        ? {
+            idle: cached.animations.find((c) => c.name.toLowerCase() === 'idle'),
+            walk: cached.animations.find((c) => c.name.toLowerCase() === 'walk'),
+            run: cached.animations.find((c) => c.name.toLowerCase() === 'run'),
+          }
+        : sharedLocomotionClips;
+
+      if (clips.idle) actions.idle = mixer.clipAction(clips.idle);
+      if (clips.walk) actions.walk = mixer.clipAction(clips.walk);
+      if (clips.run) actions.run = mixer.clipAction(clips.run);
     }
   } else {
     modelRoot = new THREE.Group();
