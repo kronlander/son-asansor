@@ -23,7 +23,7 @@ export interface EntityRig {
 const loader = new GLTFLoader();
 const modelCache = new Map<string, THREE.Group>();
 
-const MODEL_VER = '?v=3';
+const MODEL_VER = '?v=4';
 
 const RESIDENT_MODELS = [
   `/models/resident_office.glb${MODEL_VER}`,
