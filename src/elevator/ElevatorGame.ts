@@ -321,6 +321,7 @@ export class ElevatorGame {
     this.ui.onVisitorChange(null);
 
     this.scene.updateCorridorPlaque(plan.floor);
+    this.scene.applyFloorTheme(plan.floor);
 
     if (plan.kind === 'human') {
       this.stats.totalHumansEncountered++;
@@ -600,6 +601,7 @@ export class ElevatorGame {
         if (!rig.transformed && rig.group.position.z >= this.mimicTransformZ) {
           transformMimic(rig);
           this.sound.playMonsterSting();
+          this.scene.addShake(0.08);
           this.ui.onSubtitle('O İNSAN DEĞİL! KAPIYI KAPAT!', true);
         }
         speed = rig.transformed ? cfg.mimicSprintSpeed : cfg.mimicWalkSpeed;

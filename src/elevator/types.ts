@@ -1,3 +1,63 @@
+export type FloorTheme = 'apartment' | 'clinic' | 'emergency' | 'abandoned' | 'basement';
+
+export interface FloorThemeConfig {
+  name: string;
+  fogColor: number;
+  lightColor: number;
+  farLightColor: number;
+  wallTint: number;
+  floorTint: number;
+  lightIntensity: number;
+}
+
+export const FLOOR_THEMES: Record<FloorTheme, FloorThemeConfig> = {
+  apartment: {
+    name: 'APARTMAN KATI',
+    fogColor: 0x0b0a09,
+    lightColor: 0xffd6a5,
+    farLightColor: 0xff9955,
+    wallTint: 0xd8cdb8,
+    floorTint: 0x998e7e,
+    lightIntensity: 3.4,
+  },
+  clinic: {
+    name: 'KLİNİK / OFİS KATI',
+    fogColor: 0x080f14,
+    lightColor: 0xd8f3ff,
+    farLightColor: 0x66ccff,
+    wallTint: 0xc5dde8,
+    floorTint: 0xaabcc4,
+    lightIntensity: 3.8,
+  },
+  emergency: {
+    name: 'ACİL DURUM KATI',
+    fogColor: 0x160606,
+    lightColor: 0xff5544,
+    farLightColor: 0xff1111,
+    wallTint: 0xaa8888,
+    floorTint: 0x776666,
+    lightIntensity: 3.2,
+  },
+  abandoned: {
+    name: 'TERK EDİLMİŞ KAT',
+    fogColor: 0x06100a,
+    lightColor: 0x99ffaa,
+    farLightColor: 0x33aa55,
+    wallTint: 0x8ea892,
+    floorTint: 0x6b7c6e,
+    lightIntensity: 2.9,
+  },
+  basement: {
+    name: 'ALT KAT / KAZAN DAİRESİ',
+    fogColor: 0x120b05,
+    lightColor: 0xffaa44,
+    farLightColor: 0xff5500,
+    wallTint: 0x9e8c78,
+    floorTint: 0x756a5e,
+    lightIntensity: 3.1,
+  },
+};
+
 export type Difficulty = 'normal' | 'nightmare';
 
 export type GamePhase =
@@ -84,8 +144,8 @@ export const DIFFICULTY_CONFIGS: Record<Difficulty, DifficultyConfig> = {
     mimicSprintSpeed: 5.8,
     crawlerSpeed: 4.3,
     stalkerStepInterval: 1.35,
-    corridorFogDensity: 0.105,
-    baseCorridorLight: 0.85,
+    corridorFogDensity: 0.068,
+    baseCorridorLight: 1.15,
     flashlightDrainRate: 14,
   },
   nightmare: {
@@ -98,8 +158,8 @@ export const DIFFICULTY_CONFIGS: Record<Difficulty, DifficultyConfig> = {
     mimicSprintSpeed: 7.4,
     crawlerSpeed: 5.5,
     stalkerStepInterval: 0.95,
-    corridorFogDensity: 0.145,
-    baseCorridorLight: 0.45,
+    corridorFogDensity: 0.095,
+    baseCorridorLight: 0.85,
     flashlightDrainRate: 22,
   },
 };

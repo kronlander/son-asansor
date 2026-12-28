@@ -12,6 +12,7 @@ import {
   createWallpaperTexture,
   createWoodPanelTexture,
 } from './TextureFactory';
+import { FLOOR_THEMES, FloorTheme } from './types';
 
 /**
  * Manages the 3D Three.js environment:
@@ -55,6 +56,9 @@ export class ElevatorScene {
   private corridorSignCanvas!: HTMLCanvasElement;
   private corridorSignCtx!: CanvasRenderingContext2D;
   private corridorSignTex!: THREE.CanvasTexture;
+  private corridorWallMat!: THREE.MeshStandardMaterial;
+  private corridorFloorMat!: THREE.MeshStandardMaterial;
+  private corridorThemeLightMultiplier = 3.2;
 
   private floorDisplayCanvas!: HTMLCanvasElement;
   private floorDisplayCtx!: CanvasRenderingContext2D;
@@ -157,16 +161,16 @@ export class ElevatorScene {
     this.repairLight.position.set(-0.78, 1.35, -0.35);
     this.cabGroup.add(this.repairLight);
 
-    this.corridorLight = new THREE.PointLight(0xdbe8ff, 2.4, 15, 1.5);
-    this.corridorLight.position.set(0, 2.45, -3.8);
+    this.corridorLight = new THREE.PointLight(0xffd6a5, 3.2, 18, 1.3);
+    this.corridorLight.position.set(0, 2.45, -3.5);
     this.corridorGroup.add(this.corridorLight);
 
-    this.corridorFarLight = new THREE.PointLight(0xaa2a2a, 0.9, 12, 1.6);
-    this.corridorFarLight.position.set(0, 2.3, -11.5);
+    this.corridorFarLight = new THREE.PointLight(0xff8844, 1.6, 16, 1.4);
+    this.corridorFarLight.position.set(0, 2.3, -9.5);
     this.corridorGroup.add(this.corridorFarLight);
 
     // Player flashlight attached to camera
-    this.flashlight = new THREE.SpotLight(0xfff4dd, 0, 18, Math.PI / 6.2, 0.48, 1.3);
+    this.flashlight = new THREE.SpotLight(0xfff4dd, 0, 22, Math.PI / 5.5, 0.42, 1.1);
     this.flashlight.position.set(0.12, -0.08, 0);
     this.flashlight.target.position.set(0, -0.1, -6);
     this.camera.add(this.flashlight);
@@ -317,16 +321,18 @@ export class ElevatorScene {
     const wallTex = createWallpaperTexture();
     const tileTex = createTileFloorTexture();
 
-    const wallMat = new THREE.MeshStandardMaterial({
+    this.corridorWallMat = new THREE.MeshStandardMaterial({
       map: wallTex,
-      roughness: 0.9,
-      metalness: 0.04,
+      roughness: 0.85,
+      metalness: 0.05,
     });
-    const floorMat = new THREE.MeshStandardMaterial({
+    this.corridorFloorMat = new THREE.MeshStandardMaterial({
       map: tileTex,
-      roughness: 0.68,
-      metalness: 0.12,
+      roughness: 0.65,
+      metalness: 0.14,
     });
+    const wallMat = this.corridorWallMat;
+    const floorMat = this.corridorFloorMat;
     const ceilingMat = new THREE.MeshStandardMaterial({
       color: 0x141518,
       roughness: 0.95,
@@ -476,8 +482,30 @@ export class ElevatorScene {
     return this.doorOpenAmount;
   }
 
+  public applyFloorTheme(floor: number): FloorTheme {
+    let theme: FloorTheme = 'apartment';
+    if (floor <= 7) theme = 'basement';
+    else if (floor <= 17) theme = 'abandoned';
+    else if (floor <= 27) theme = 'emergency';
+    else if (floor <= 37) theme = 'clinic';
+
+    const cfg = FLOOR_THEMES[theme];
+    this.scene.background = new THREE.Color(cfg.fogColor);
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.setHex(cfg.fogColor);
+    }
+    this.corridorLight.color.setHex(cfg.lightColor);
+    this.corridorFarLight.color.setHex(cfg.farLightColor);
+    this.corridorBulbMat.color.setHex(cfg.lightColor);
+    this.corridorBulbMat.emissive.setHex(cfg.lightColor);
+    this.corridorWallMat.color.setHex(cfg.wallTint);
+    this.corridorFloorMat.color.setHex(cfg.floorTint);
+    this.corridorThemeLightMultiplier = cfg.lightIntensity;
+    return theme;
+  }
+
   public setFlashlight(on: boolean): void {
-    this.flashlight.intensity = on ? 6.5 : 0;
+    this.flashlight.intensity = on ? 10.5 : 0;
   }
 
   public setCloseButtonPressed(pressed: boolean): void {
@@ -639,9 +667,9 @@ export class ElevatorScene {
     }
 
     // Corridor light flicker
-    const corrFlicker = Math.random() < flickerIntensity ? 0.08 + Math.random() * 0.35 : 1.0;
-    this.corridorLight.intensity = baseCorridorLight * corrFlicker;
-    this.corridorBulbMat.emissiveIntensity = 1.4 * corrFlicker;
+    const corrFlicker = Math.random() < flickerIntensity ? 0.18 + Math.random() * 0.45 : 1.0;
+    this.corridorLight.intensity = baseCorridorLight * this.corridorThemeLightMultiplier * corrFlicker;
+    this.corridorBulbMat.emissiveIntensity = 1.6 * corrFlicker;
   }
 
   public render(): void {
