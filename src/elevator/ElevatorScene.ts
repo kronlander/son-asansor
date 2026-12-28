@@ -53,6 +53,14 @@ export class ElevatorScene {
   private closeBtnMat!: THREE.MeshStandardMaterial;
   private raycaster = new THREE.Raycaster();
   private onCloseBtnClick?: () => void;
+  private onRepairBoxClick?: () => void;
+  private repairBoxGroup = new THREE.Group();
+  private gunGroup = new THREE.Group();
+  private muzzleLight!: THREE.PointLight;
+  private gunRecoil = 0;
+  private playerX = 0;
+  private playerZ = 0.48;
+  private walkBob = 0;
   private gltfLoader = new GLTFLoader();
   private repairLight!: THREE.PointLight;
   private isBrokenDown = false;
@@ -139,22 +147,34 @@ export class ElevatorScene {
 
     window.addEventListener('resize', () => this.onResize(container));
     this.renderer.domElement.addEventListener('pointerdown', (e) => {
-      if (!this.onCloseBtnClick) return;
       const rect = this.renderer.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
         -((e.clientY - rect.top) / rect.height) * 2 + 1
       );
       this.raycaster.setFromCamera(ndc, this.camera);
-      const hits = this.raycaster.intersectObject(this.closeBtnMesh, false);
-      if (hits.length > 0) {
-        this.onCloseBtnClick();
+      if (this.onCloseBtnClick) {
+        const hits = this.raycaster.intersectObject(this.closeBtnMesh, false);
+        if (hits.length > 0) {
+          this.onCloseBtnClick();
+          return;
+        }
+      }
+      if (this.onRepairBoxClick) {
+        const boxHits = this.raycaster.intersectObject(this.repairBoxGroup, true);
+        if (boxHits.length > 0) {
+          this.onRepairBoxClick();
+        }
       }
     });
   }
 
   public setOnCloseButtonClick(cb: () => void): void {
     this.onCloseBtnClick = cb;
+  }
+
+  public setOnRepairBoxClick(cb: () => void): void {
+    this.onRepairBoxClick = cb;
   }
 
   private onResize(container: HTMLElement): void {
@@ -201,13 +221,74 @@ export class ElevatorScene {
     this.corridorFarLight.position.set(0, 2.3, -9.5);
     this.corridorGroup.add(this.corridorFarLight);
 
-    // Player flashlight attached to camera
+    // Player flashlight & 3D Shotgun Viewmodel attached to camera
     this.flashlight = new THREE.SpotLight(0xfff4dd, 0, 22, Math.PI / 5.5, 0.42, 1.1);
     this.flashlight.position.set(0.12, -0.08, 0);
     this.flashlight.target.position.set(0, -0.1, -6);
     this.camera.add(this.flashlight);
     this.camera.add(this.flashlight.target);
+
+    this.buildShotgunViewmodel();
+    this.camera.add(this.gunGroup);
     this.scene.add(this.camera);
+  }
+
+  private buildShotgunViewmodel(): void {
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x262930, metalness: 0.85, roughness: 0.32 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a2c1d, roughness: 0.65 });
+
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.065, 0.24), steelMat);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.48, 12), steelMat);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.018, -0.32);
+
+    const magTube = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.38, 12), steelMat);
+    magTube.rotation.x = Math.PI / 2;
+    magTube.position.set(0, -0.012, -0.27);
+
+    const pump = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.042, 0.14), woodMat);
+    pump.position.set(0, -0.014, -0.28);
+
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.075, 0.22), woodMat);
+    stock.position.set(0, -0.035, 0.18);
+    stock.rotation.x = 0.22;
+
+    this.muzzleLight = new THREE.PointLight(0xffaa33, 0, 5.5);
+    this.muzzleLight.position.set(0, 0.02, -0.58);
+
+    this.gunGroup.add(receiver, barrel, magTube, pump, stock, this.muzzleLight);
+    this.gunGroup.position.set(0.24, -0.22, -0.26);
+    this.gunGroup.rotation.set(0.02, 0.04, 0);
+  }
+
+  public triggerGunRecoil(): void {
+    this.gunRecoil = 1.0;
+    this.muzzleLight.intensity = 6.5;
+    this.addShake(0.09);
+  }
+
+  public setGunVisible(visible: boolean): void {
+    this.gunGroup.visible = visible;
+  }
+
+  public movePlayer(dx: number, dz: number, dt: number): void {
+    if (Math.abs(dx) > 0.01 || Math.abs(dz) > 0.01) {
+      this.walkBob += dt * 10;
+    }
+    this.playerX = Math.max(-0.62, Math.min(0.62, this.playerX + dx * dt * 1.45));
+    this.playerZ = Math.max(-0.42, Math.min(0.68, this.playerZ + dz * dt * 1.45));
+  }
+
+  public resetPlayerPosition(): void {
+    this.playerX = 0;
+    this.playerZ = 0.48;
+  }
+
+  public focusRepairBox(): void {
+    this.playerX = -0.42;
+    this.playerZ = -0.18;
+    this.targetYaw = 0.75;
+    this.targetPitch = -0.1;
   }
 
   private buildElevatorCab(): void {
@@ -690,8 +771,9 @@ export class ElevatorScene {
       );
     };
 
-    // Custom Blender 3D Repair / Fuse Box on left elevator wall
-    placeModel('/models/elevator_repair_box.glb', this.cabGroup, [-1.02, 1.32, -0.38], Math.PI / 2, 1.0);
+    // Custom Blender 3D Repair / Fuse Box on left elevator wall (clickable!)
+    this.cabGroup.add(this.repairBoxGroup);
+    placeModel('/models/elevator_repair_box.glb', this.repairBoxGroup, [-1.02, 1.32, -0.38], Math.PI / 2, 1.0);
     // Security camera in upper right corner of cab
     placeModel('/models/security_cam.glb', this.cabGroup, [0.92, 2.22, -0.78], -Math.PI * 0.75, 0.75);
 
@@ -788,12 +870,23 @@ export class ElevatorScene {
       this.shakeAmount *= Math.pow(0.02, dt);
     }
 
+    const stepBob = Math.sin(this.walkBob) * 0.015;
     this.camera.position.set(
-      this.baseCamPos.x + bobX + sx,
-      this.baseCamPos.y + bobY + sy,
-      this.baseCamPos.z
+      this.playerX + bobX + sx,
+      this.baseCamPos.y + bobY + sy + stepBob,
+      this.playerZ
     );
     this.camera.rotation.set(this.lookPitch, this.lookYaw, 0, 'YXZ');
+
+    // Shotgun recoil & sway recovery
+    if (this.gunRecoil > 0.001) {
+      this.gunRecoil *= Math.pow(0.002, dt);
+      this.muzzleLight.intensity = this.gunRecoil * 6.5;
+    } else {
+      this.muzzleLight.intensity = 0;
+    }
+    this.gunGroup.position.set(0.24, -0.22 + stepBob * 0.4, -0.26 + this.gunRecoil * 0.11);
+    this.gunGroup.rotation.set(0.02 + this.gunRecoil * 0.24, 0.04, 0);
 
     // Cab light subtle flicker (or heavy flicker during breakdown)
     const cabFlicker = this.isBrokenDown

@@ -44,6 +44,7 @@ export interface GameUICallbacks {
   onDangerLevel: (level: number) => void;
   onVisitorChange: (profile: VisitorProfile | null) => void;
   onRepairStateChange: (active: boolean, switchesLeft: number, timeLeftPct: number) => void;
+  onRepairPromptChange: (showPrompt: boolean) => void;
   onStruggleChange: (active: boolean, label: string, progressPct: number) => void;
   onEnding: (ending: EndingKind, stats: GameStats) => void;
 }
@@ -60,6 +61,9 @@ export class ElevatorGame {
     savedCount: 0,
     lockedOutCount: 0,
     monstersBlocked: 0,
+    monstersKilled: 0,
+    innocentsShot: 0,
+    ammo: 5,
     totalHumansEncountered: 0,
     difficulty: 'normal',
   };
@@ -88,7 +92,9 @@ export class ElevatorGame {
   private repairTimer = 0;
   private readonly repairMaxTime = 11;
   private visitorArrived = false;
-  private struggleProgress = 0;
+  private strugglePresses = 0;
+  private repairBoxOpened = false;
+  private keys = new Set<string>();
 
   private animFrameId = 0;
   private lastTime = performance.now();
@@ -100,6 +106,7 @@ export class ElevatorGame {
     this.ui = ui;
 
     this.scene.setOnCloseButtonClick(() => this.triggerCloseDoor());
+    this.scene.setOnRepairBoxClick(() => this.openRepairBox());
     this.bindInputs();
     this.loop(performance.now());
   }
@@ -112,17 +119,32 @@ export class ElevatorGame {
     });
 
     window.addEventListener('keydown', (e) => {
+      this.keys.add(e.code);
       if (this.phase === 'menu' || this.phase === 'ending' || this.phase === 'jumpscare') return;
 
       if (e.code === 'Space' || e.key === ' ' || e.code === 'KeyE') {
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur?.();
-        this.triggerCloseDoor();
+        if (this.phase === 'repair' && !this.repairBoxOpened && e.code === 'KeyE') {
+          this.openRepairBox();
+        } else {
+          this.triggerCloseDoor();
+        }
       } else if (e.code === 'KeyF') {
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur?.();
         this.toggleFlashlight();
+      } else if (e.code === 'KeyR' && this.phase === 'repair') {
+        e.preventDefault();
+        this.openRepairBox();
+      } else if (e.code === 'KeyQ') {
+        e.preventDefault();
+        this.shootWeapon();
       }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
     });
   }
 
@@ -153,10 +175,15 @@ export class ElevatorGame {
       savedCount: 0,
       lockedOutCount: 0,
       monstersBlocked: 0,
+      monstersKilled: 0,
+      innocentsShot: 0,
+      ammo: 5,
       totalHumansEncountered: 0,
       difficulty,
     };
 
+    this.scene.resetPlayerPosition();
+    this.scene.setGunVisible(true);
     this.stops = this.generateStops(cfg.totalStops);
     this.nextStopIndex = 0;
     this.currentEncounter = null;
@@ -168,6 +195,7 @@ export class ElevatorGame {
     this.ceilingBreachFloors = [25 + Math.floor(Math.random() * 6)];
     this.scene.setBreakdownState(false);
     this.scene.setCeilingBreachAmount(0);
+    this.repairBoxOpened = false;
     this.phase = 'descending';
     this.phaseTimer = 0;
 
@@ -177,8 +205,9 @@ export class ElevatorGame {
     this.ui.onBatteryChange(100, false);
     this.ui.onVisitorChange(null);
     this.ui.onRepairStateChange(false, 0, 100);
+    this.ui.onRepairPromptChange(false);
     this.ui.onStruggleChange(false, '', 0);
-    this.ui.onSubtitle('50. kattan iniş başladı. İnsanları içeri al, yaratıklara kapıyı kapat.', false);
+    this.ui.onSubtitle('WASD ile kabinde gez, Q ile ateş et, SPACE ile kapıyı kapat.', false);
     this.ui.onDoorStateChange(false, false);
     this.ui.onDangerLevel(0);
   }
@@ -191,13 +220,109 @@ export class ElevatorGame {
     this.scene.setFlashlight(false);
     this.scene.setBreakdownState(false);
     this.scene.setCeilingBreachAmount(0);
+    this.scene.setGunVisible(false);
+    this.scene.resetPlayerPosition();
     this.flashlightOn = false;
     this.phase = 'menu';
     this.ui.onVisitorChange(null);
     this.ui.onRepairStateChange(false, 0, 100);
+    this.ui.onRepairPromptChange(false);
     this.ui.onStruggleChange(false, '', 0);
     this.ui.onDangerLevel(0);
     this.ui.onSubtitle(null);
+  }
+
+  public openRepairBox(): void {
+    if (this.phase !== 'repair' || this.repairBoxOpened) return;
+    this.repairBoxOpened = true;
+    this.scene.focusRepairBox();
+    this.ui.onRepairPromptChange(false);
+    const left = this.repairSwitches.filter((s) => !s).length;
+    this.ui.onRepairStateChange(true, left, Math.max(0, (this.repairTimer / this.repairMaxTime) * 100));
+  }
+
+  public shootWeapon(): void {
+    if (this.phase === 'menu' || this.phase === 'ending' || this.phase === 'jumpscare') return;
+    if (this.stats.ammo <= 0) {
+      this.sound.playDryFire();
+      this.ui.onSubtitle('Mermi bitti! Kapıyı kapatmak zorundasın!', true);
+      return;
+    }
+
+    this.stats.ammo--;
+    this.sound.playGunshot();
+    this.scene.triggerGunRecoil();
+    this.ui.onStatsChange({ ...this.stats });
+
+    if (this.phase === 'ceiling_breach') {
+      this.strugglePresses = 3;
+      this.ui.onStruggleChange(false, '', 0);
+      this.scene.setCeilingBreachAmount(0);
+      this.sound.setAmbienceMoving(true);
+      this.ui.onDoorStateChange(false, false);
+      this.ui.onDangerLevel(0);
+      this.stats.monstersKilled++;
+      this.ui.onStatsChange({ ...this.stats });
+      this.ui.onSubtitle('Tavandaki yaratığı vurdun! İniş devam ediyor.', false);
+      this.phase = 'descending';
+      this.phaseTimer = 0;
+      return;
+    }
+
+    if (this.phase === 'door_grab') {
+      this.strugglePresses = 3;
+      this.ui.onStruggleChange(false, '', 0);
+      this.scene.setDoorOpenAmount(0);
+      this.scene.setCloseButtonPressed(false);
+      this.stats.monstersKilled++;
+      this.clearActiveEntities();
+      this.currentEncounter = null;
+      this.ui.onStatsChange({ ...this.stats });
+      this.ui.onDangerLevel(0);
+      this.ui.onSubtitle('Kapıyı tutan yaratığı vurdun!', false);
+      this.phase = 'descending';
+      this.phaseTimer = 0;
+      this.sound.setAmbienceMoving(true);
+      return;
+    }
+
+    if (this.phase === 'door_open' && this.currentEncounter) {
+      const enc = this.currentEncounter;
+      // Check chaser first in chase encounter
+      if (enc.kind === 'chase' && this.chaserRig) {
+        this.scene.scene.remove(this.chaserRig.group);
+        this.chaserRig = null;
+        this.stats.monstersKilled++;
+        this.ui.onStatsChange({ ...this.stats });
+        this.ui.onSubtitle('Peşindeki yaratığı vurdun!', false);
+        return;
+      }
+
+      if (this.primaryRig && !this.primaryResolved) {
+        const isHuman =
+          enc.kind === 'human' ||
+          (enc.kind === 'blackout' && enc.blackoutThreat === 'human') ||
+          (enc.kind === 'visitor' && Boolean(enc.visitorProfile?.isHuman));
+
+        this.scene.scene.remove(this.primaryRig.group);
+        this.primaryRig = null;
+        this.primaryResolved = true;
+        this.ui.onVisitorChange(null);
+
+        if (isHuman) {
+          this.stats.innocentsShot++;
+          this.ui.onStatsChange({ ...this.stats });
+          this.ui.onSubtitle('EYVAH! Masum bir insanı vurdun! Polis bunu öğrenecek...', true);
+        } else {
+          this.stats.monstersKilled++;
+          this.ui.onStatsChange({ ...this.stats });
+          this.ui.onSubtitle('Yaratığı tüfekle indirdin!', false);
+        }
+        setTimeout(() => {
+          if (this.phase === 'door_open') this.triggerCloseDoor();
+        }, 450);
+      }
+    }
   }
 
   public toggleFlashlight(): void {
@@ -211,7 +336,7 @@ export class ElevatorGame {
 
   public triggerCloseDoor(): void {
     if (this.phase === 'door_grab' || this.phase === 'ceiling_breach') {
-      this.struggleProgress = Math.min(100, this.struggleProgress + 34);
+      this.strugglePresses = Math.min(3, this.strugglePresses + 1);
       this.sound.playDoorBang();
       this.scene.addShake(0.05);
       return;
@@ -438,6 +563,17 @@ export class ElevatorGame {
       }
     }
 
+    // WASD / Arrow movement inside the elevator cab
+    if (this.phase !== 'menu' && this.phase !== 'ending' && this.phase !== 'jumpscare') {
+      let dx = 0;
+      let dz = 0;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) dx -= 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) dx += 1;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) dz -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) dz += 1;
+      this.scene.movePlayer(dx, dz, dt);
+    }
+
     this.updatePhase(dt);
 
     const isMoving = this.phase === 'descending';
@@ -472,14 +608,15 @@ export class ElevatorGame {
         this.phase = 'repair';
         this.phaseTimer = 0;
         this.repairSwitches = [false, false, false];
-        this.repairTimer = this.repairMaxTime;
+        this.repairTimer = 14;
+        this.repairBoxOpened = false;
         this.sound.setAmbienceMoving(false);
         this.sound.playSpark();
         this.sound.playPowerDown();
         this.scene.addShake(0.11);
         this.scene.setBreakdownState(true);
-        this.ui.onRepairStateChange(true, 3, 100);
-        this.ui.onSubtitle('ARIZA! Sol duvardaki sigortalar attı! Hemen onar!', true);
+        this.ui.onRepairPromptChange(true);
+        this.ui.onSubtitle('ARIZA! Sol duvardaki sigorta kutusuna tıkla (veya R / E bas)!', true);
         return;
       }
 
@@ -488,14 +625,14 @@ export class ElevatorGame {
         this.ceilingBreachFloors.shift();
         this.phase = 'ceiling_breach';
         this.phaseTimer = 0;
-        this.struggleProgress = 42;
+        this.strugglePresses = 0;
         this.sound.setAmbienceMoving(false);
         this.sound.playSpark();
         this.sound.playMonsterSting();
         this.scene.addShake(0.14);
         this.ui.onDoorStateChange(true, false);
-        this.ui.onStruggleChange(true, 'TAVANI DELİYOR! HIZLA SPACE BAS!', 42);
-        this.ui.onSubtitle('TAVANDAN BİR ŞEY İNİYOR! KİLİTLEMEK İÇİN SPACE\'E ABAN!', true);
+        this.ui.onStruggleChange(true, 'TAVANI DELİYOR! 3 KEZ SPACE BAS! (0/3)', 0);
+        this.ui.onSubtitle('TAVANDAN BİR ŞEY İNİYOR! 3 KEZ SPACE BAS (VEYA Q İLE VUR)!', true);
         return;
       }
 
@@ -557,21 +694,21 @@ export class ElevatorGame {
     }
 
     if (this.phase === 'door_grab') {
-      this.struggleProgress -= 4.5 * dt;
-      this.scene.setDoorOpenAmount(0.36 - (this.struggleProgress / 100) * 0.28);
-      this.ui.onStruggleChange(true, 'KAPIYI TUTUYOR! KIRMAK İÇİN SPACE BAS!', Math.max(0, this.struggleProgress));
+      const pct = (this.strugglePresses / 3) * 100;
+      this.scene.setDoorOpenAmount(0.36 - (pct / 100) * 0.28);
+      this.ui.onStruggleChange(true, `KAPIYI TUTUYOR! 3 KEZ SPACE BAS! (${this.strugglePresses}/3)`, pct);
       this.ui.onDangerLevel(0.85);
       if (this.primaryRig) {
         this.primaryRig.group.position.z = -1.25;
         animateEntityRig(this.primaryRig, this.totalTime, 5.0, dt);
       }
 
-      if (this.struggleProgress >= 100) {
+      if (this.strugglePresses >= 3) {
         this.ui.onStruggleChange(false, '', 0);
         this.scene.setDoorOpenAmount(0);
         this.scene.setCloseButtonPressed(false);
         this.resolveDoorClosed();
-      } else if (this.struggleProgress <= 0) {
+      } else if (this.phaseTimer >= 8.0) {
         this.ui.onStruggleChange(false, '', 0);
         if (this.primaryRig) this.triggerJumpscare(this.primaryRig);
       }
@@ -579,13 +716,13 @@ export class ElevatorGame {
     }
 
     if (this.phase === 'ceiling_breach') {
-      this.struggleProgress -= 4.5 * dt;
-      const breachAmt = Math.max(0.1, 1 - this.struggleProgress / 100);
+      const pct = (this.strugglePresses / 3) * 100;
+      const breachAmt = Math.max(0.15, 0.85 - (this.strugglePresses / 3) * 0.7);
       this.scene.setCeilingBreachAmount(breachAmt);
-      this.ui.onStruggleChange(true, 'TAVANI DELİYOR! KİLİTLEMEK İÇİN SPACE BAS!', Math.max(0, this.struggleProgress));
+      this.ui.onStruggleChange(true, `TAVANI DELİYOR! 3 KEZ SPACE BAS! (${this.strugglePresses}/3)`, pct);
       this.ui.onDangerLevel(breachAmt);
 
-      if (this.struggleProgress >= 100) {
+      if (this.strugglePresses >= 3) {
         this.ui.onStruggleChange(false, '', 0);
         this.scene.setCeilingBreachAmount(0);
         this.sound.playDoorSlam();
@@ -595,7 +732,7 @@ export class ElevatorGame {
         this.ui.onSubtitle('Tavan kapağı kilitlendi! İniş devam ediyor.', false);
         this.phase = 'descending';
         this.phaseTimer = 0;
-      } else if (this.struggleProgress <= 0) {
+      } else if (this.phaseTimer >= 8.0) {
         this.ui.onStruggleChange(false, '', 0);
         this.scene.setCeilingBreachAmount(0);
         const rig = createEntityRig('mimic');
@@ -610,12 +747,15 @@ export class ElevatorGame {
     if (this.phase === 'repair') {
       this.repairTimer -= dt;
       const left = this.repairSwitches.filter((s) => !s).length;
-      const pct = Math.max(0, (this.repairTimer / this.repairMaxTime) * 100);
-      this.ui.onRepairStateChange(true, left, pct);
+      const pct = Math.max(0, (this.repairTimer / 14) * 100);
+      if (this.repairBoxOpened) {
+        this.ui.onRepairStateChange(true, left, pct);
+      }
       this.ui.onDangerLevel(Math.min(1, 1 - pct / 100));
 
       if (this.repairTimer <= 0) {
         this.ui.onRepairStateChange(false, 0, 0);
+        this.ui.onRepairPromptChange(false);
         this.scene.setBreakdownState(false);
         const rig = createEntityRig('stalker');
         this.scene.scene.add(rig.group);
@@ -721,12 +861,13 @@ export class ElevatorGame {
         if (rig.group.position.z >= -1.25 && !doorPassable && enc.kind === 'jammer' && this.phase === 'door_closing') {
           // Monster grabs the closing doors!
           this.phase = 'door_grab';
-          this.struggleProgress = 42;
+          this.phaseTimer = 0;
+          this.strugglePresses = 0;
           this.sound.playMonsterSting();
           this.scene.addShake(0.12);
           this.ui.onDoorStateChange(true, true);
-          this.ui.onStruggleChange(true, 'KAPIYI TUTUYOR! KIRMAK İÇİN SPACE BAS!', 42);
-          this.ui.onSubtitle('KAPIYI TUTTU! KURTULMAK İÇİN SPACE\'E ABAN!', true);
+          this.ui.onStruggleChange(true, 'KAPIYI TUTUYOR! 3 KEZ SPACE BAS! (0/3)', 0);
+          this.ui.onSubtitle('KAPIYI TUTTU! 3 KEZ SPACE BAS (VEYA Q İLE VUR)!', true);
           return;
         }
 
@@ -928,6 +1069,7 @@ export class ElevatorGame {
     this.phase = 'ending';
     this.sound.stopAmbience();
     this.sound.playDing();
+    this.sound.playPoliceSiren();
     this.ui.onDoorStateChange(false, false);
     this.ui.onDangerLevel(0);
     this.ui.onSubtitle(null);
@@ -937,7 +1079,12 @@ export class ElevatorGame {
         ? this.stats.savedCount / this.stats.totalHumansEncountered
         : 1;
 
-    const ending: EndingKind = ratio >= 0.7 && this.stats.lockedOutCount <= 1 ? 'good' : 'guilt';
+    let ending: EndingKind = 'good';
+    if (this.stats.innocentsShot >= 1) {
+      ending = 'arrested';
+    } else if (ratio < 0.65 || this.stats.lockedOutCount > 2) {
+      ending = 'guilt';
+    }
     this.ui.onEnding(ending, { ...this.stats });
   }
 

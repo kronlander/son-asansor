@@ -62,9 +62,10 @@
         </div>
 
         <div class="controls-strip">
-          <span><b>SPACE / E</b> Kapıyı Kapat</span>
+          <span><b>WASD</b> Gez</span>
+          <span><b>SPACE</b> Kapat</span>
+          <span><b>Q</b> Tüfek</span>
           <span><b>F</b> Flaş</span>
-          <span><b>FARE</b> Etrafa Bak</span>
         </div>
       </div>
 
@@ -120,11 +121,20 @@
           <span id="hud-locked" class="num">0</span>
         </div>
         <div class="stat-chip">
+          <span>MERMİ</span>
+          <span id="hud-ammo" class="num">5</span>
+        </div>
+        <div class="stat-chip">
           <span>FLAŞ</span>
           <div class="battery-bar"><div id="hud-battery" class="battery-fill"></div></div>
         </div>
       </div>
     </div>
+
+    <!-- Repair Prompt (click to walk up to fuse box) -->
+    <button id="repair-prompt-btn" class="repair-prompt-btn hidden" type="button">
+      ⚠ ASANSÖR ARIZALANDI — SİGORTA KUTUSUNU AÇ [R / TIKLA]
+    </button>
 
     <!-- Elevator Cable & Fuse Repair Panel -->
     <div id="repair-panel" class="hidden">
@@ -166,6 +176,7 @@
       <div id="subtitle-box" class="hidden"></div>
       <div class="action-row">
         <button id="btn-close-door" type="button">KAPIYI KAPAT [SPACE]</button>
+        <button id="btn-shoot" type="button">ATEŞ ET [Q]</button>
         <button id="btn-flashlight" type="button">FLAŞ [F]</button>
       </div>
     </div>
@@ -189,12 +200,12 @@
           <strong id="end-locked">0</strong>
         </div>
         <div class="ending-stat">
-          <span>Engellenen Yaratık</span>
+          <span>Engellenen / Vurulan Yaratık</span>
           <strong id="end-blocked">0</strong>
         </div>
         <div class="ending-stat">
-          <span>Ulaşılan Kat</span>
-          <strong id="end-floor">1</strong>
+          <span>Vurulan Masum</span>
+          <strong id="end-innocents">0</strong>
         </div>
       </div>
 

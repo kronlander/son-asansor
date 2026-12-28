@@ -736,6 +736,38 @@ body {
   50% { box-shadow: 0 0 40px rgba(255, 65, 45, 0.8); }
 }
 
+.repair-prompt-btn {
+  pointer-events: auto;
+  align-self: center;
+  padding: 14px 24px;
+  border-radius: 12px;
+  border: 2px solid #ff8c3a;
+  background: rgba(28, 12, 8, 0.92);
+  color: #ffd166;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  box-shadow: 0 0 28px rgba(255, 140, 58, 0.45);
+  animation: pulseBtn 1.1s infinite;
+}
+
+#btn-shoot {
+  padding: 16px 20px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 140, 58, 0.45);
+  background: rgba(36, 20, 14, 0.88);
+  color: #ffb366;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+#btn-shoot:hover {
+  background: rgba(65, 32, 20, 0.95);
+}
+
 #btn-flashlight {
   padding: 16px 20px;
   border-radius: 12px;
@@ -789,6 +821,7 @@ body {
 
 .ending-badge.good { color: #52e39a; background: rgba(82, 227, 154, 0.14); }
 .ending-badge.guilt { color: var(--amber); background: rgba(255, 140, 58, 0.15); }
+.ending-badge.arrested { color: #66b2ff; background: rgba(60, 130, 255, 0.18); }
 .ending-badge.dead { color: #ff4d4d; background: rgba(255, 77, 77, 0.16); }
 
 .ending-rank {

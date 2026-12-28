@@ -11,10 +11,13 @@ const hudFloor = document.getElementById('hud-floor')!;
 const hudZone = document.getElementById('hud-zone')!;
 const hudSaved = document.getElementById('hud-saved')!;
 const hudLocked = document.getElementById('hud-locked')!;
+const hudAmmo = document.getElementById('hud-ammo')!;
 const hudBattery = document.getElementById('hud-battery')!;
 const subtitleBox = document.getElementById('subtitle-box')!;
 const btnCloseDoor = document.getElementById('btn-close-door')!;
+const btnShoot = document.getElementById('btn-shoot')!;
 const btnFlashlight = document.getElementById('btn-flashlight')!;
+const repairPromptBtn = document.getElementById('repair-prompt-btn')!;
 
 const repairPanel = document.getElementById('repair-panel')!;
 const repairLeft = document.getElementById('repair-left')!;
@@ -112,7 +115,7 @@ const endingDesc = document.getElementById('ending-desc')!;
 const endSaved = document.getElementById('end-saved')!;
 const endLocked = document.getElementById('end-locked')!;
 const endBlocked = document.getElementById('end-blocked')!;
-const endFloor = document.getElementById('end-floor')!;
+const endInnocents = document.getElementById('end-innocents')!;
 
 const bestRecordPill = document.getElementById('best-record-pill')!;
 const bestRankVal = document.getElementById('best-rank-val')!;
@@ -140,6 +143,7 @@ const game = new ElevatorGame(container, {
   onStatsChange: (stats: GameStats) => {
     hudSaved.textContent = String(stats.savedCount);
     hudLocked.textContent = String(stats.lockedOutCount);
+    hudAmmo.textContent = String(stats.ammo);
   },
   onBatteryChange: (pct, on) => {
     hudBattery.style.width = `${Math.max(0, Math.min(100, pct))}%`;
@@ -200,6 +204,9 @@ const game = new ElevatorGame(container, {
     repairLeft.textContent = `${switchesLeft} Kablo Kaldı`;
     repairTimerBar.style.width = `${Math.max(0, Math.min(100, timeLeftPct))}%`;
   },
+  onRepairPromptChange: (showPrompt) => {
+    repairPromptBtn.classList.toggle('hidden', !showPrompt);
+  },
   onStruggleChange: (active, label, progressPct) => {
     if (!active) {
       strugglePanel.classList.add('hidden');
@@ -217,23 +224,29 @@ const game = new ElevatorGame(container, {
 
     endSaved.textContent = String(stats.savedCount);
     endLocked.textContent = String(stats.lockedOutCount);
-    endBlocked.textContent = String(stats.monstersBlocked);
-    endFloor.textContent = String(stats.currentFloor);
+    endBlocked.textContent = String(stats.monstersBlocked + stats.monstersKilled);
+    endInnocents.textContent = String(stats.innocentsShot);
 
     endingBadge.className = `ending-badge ${ending}`;
     let rank = 'F';
     if (ending === 'good') {
       rank = stats.lockedOutCount === 0 ? 'S' : 'A';
-      endingBadge.textContent = 'İYİ SON • KURTULUŞ';
+      endingBadge.textContent = 'İYİ SON • POLİS GÜVENİ %100';
       endingTitle.textContent = '1. KATA ULAŞTIN';
       endingDesc.textContent =
-        'Soğukkanlılığını korudun. Taklitçileri dışarıda tuttun ve binadaki komşularını güvenle aşağı indirdin.';
+        'Polis ekipleri kapıda bekliyor. Masum kimseye ateş etmedin, komşuları kurtardın ve kahraman ilan edildin.';
+    } else if (ending === 'arrested') {
+      rank = 'D';
+      endingBadge.textContent = 'TUTUKLANDIN • POLİS MÜDAHALESİ';
+      endingTitle.textContent = 'POLİSLER TARAFINDAN YAKALANDIN';
+      endingDesc.textContent =
+        `Panikle ${stats.innocentsShot} masum komşuyu tüfekle vurdun. 1. katta kapılar açıldığında polisler sana güvenmedi ve kelepçeledi.`;
     } else if (ending === 'guilt') {
       rank = stats.savedCount >= 2 ? 'B' : 'C';
-      endingBadge.textContent = 'KARANLIK SON • VİCDAN AZABI';
-      endingTitle.textContent = 'HAYATTA KALDIN... AMA YALNIZ';
+      endingBadge.textContent = 'ŞÜPHELİ SON • GÖZALTI';
+      endingTitle.textContent = 'HAYATTA KALDIN... AMA ŞÜPHELİSİN';
       endingDesc.textContent =
-        'Asansör 1. kata ulaştı ama korku yüzünden masum insanları karanlık katlarda kilitli bıraktın. Kapının arkasındaki yumruk sesleri hâlâ kulağında.';
+        'Asansör 1. kata ulaştı ama çok fazla komşuyu dışarıda kilitledin. Polis ifaden sırasında sana şüpheyle bakıyor.';
     } else {
       rank = 'F';
       endingBadge.textContent = 'ÖLÜM • YAKALANDIN';
@@ -310,10 +323,20 @@ btnCloseDoor.addEventListener('pointerdown', (e) => {
   btnCloseDoor.blur();
   game.triggerCloseDoor();
 });
+btnShoot.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  btnShoot.blur();
+  game.shootWeapon();
+});
 btnFlashlight.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   btnFlashlight.blur();
   game.toggleFlashlight();
+});
+repairPromptBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  repairPromptBtn.blur();
+  game.openRepairBox();
 });
 
 btnInspectVisitor.addEventListener('click', () => {

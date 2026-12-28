@@ -98,7 +98,7 @@ export interface VisitorProfile {
   questions: VisitorQuestion[];
 }
 
-export type EndingKind = 'good' | 'guilt' | 'dead';
+export type EndingKind = 'good' | 'guilt' | 'arrested' | 'dead';
 
 export interface EncounterPlan {
   floor: number;
@@ -118,6 +118,9 @@ export interface GameStats {
   savedCount: number;
   lockedOutCount: number;
   monstersBlocked: number;
+  monstersKilled: number;
+  innocentsShot: number;
+  ammo: number;
   totalHumansEncountered: number;
   difficulty: Difficulty;
 }
