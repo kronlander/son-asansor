@@ -3,9 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { FilmPass } from 'three/examples/jsm/postprocessing/FilmPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   createBrushedMetalTexture,
@@ -122,9 +120,9 @@ export class ElevatorScene {
     );
     this.camera.position.copy(this.baseCamPos);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -149,22 +147,13 @@ export class ElevatorScene {
     const h = Math.max(1, container.clientHeight);
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-
-    // PDF Step 7: GTAO Ambient Occlusion for realistic contact shadows in corners & crevices
-    const gtaoPass = new GTAOPass(this.scene, this.camera, w, h);
-    gtaoPass.output = GTAOPass.OUTPUT.Default;
-    gtaoPass.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.5, thickness: 1.0, scale: 1.0, samples: 8 });
-    this.composer.addPass(gtaoPass);
-
     const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(w, h),
-      0.26,
+      new THREE.Vector2(Math.floor(w * 0.5), Math.floor(h * 0.5)),
+      0.24,
       0.25,
-      0.78
+      0.8
     );
     this.composer.addPass(bloomPass);
-    const filmPass = new FilmPass(0.08);
-    this.composer.addPass(filmPass);
     this.composer.addPass(new OutputPass());
 
     window.addEventListener('resize', () => this.onResize(container));
@@ -214,7 +203,7 @@ export class ElevatorScene {
 
     this.cabLight = new THREE.PointLight(0xffdfb0, 2.2, 5.5, 1.7);
     this.cabLight.position.set(0, 2.25, 0.05);
-    this.cabLight.castShadow = true;
+    this.cabLight.castShadow = false;
     this.cabGroup.add(this.cabLight);
 
     // Dramatic doorway spill light casting elevator light into the dark hallway
@@ -235,9 +224,9 @@ export class ElevatorScene {
     this.corridorLight = new THREE.PointLight(0xffcfa0, 1.35, 14, 1.6);
     this.corridorLight.position.set(0, 2.45, -3.5);
     this.corridorLight.castShadow = true;
-    this.corridorLight.shadow.mapSize.set(2048, 2048);
-    this.corridorLight.shadow.radius = 2.5;
-    this.corridorLight.shadow.bias = -0.0004;
+    this.corridorLight.shadow.mapSize.set(512, 512);
+    this.corridorLight.shadow.radius = 1.5;
+    this.corridorLight.shadow.bias = -0.0005;
     this.corridorGroup.add(this.corridorLight);
 
     this.corridorFarLight = new THREE.PointLight(0x883322, 0.55, 12, 1.8);
@@ -1088,17 +1077,19 @@ export class ElevatorScene {
     }
   }
 
-  public setCeilingBreachAmount(amount: number): void {
+  public setCeilingBreachAmount(amount: number, isGiant = false): void {
     if (amount <= 0.01) {
       this.ceilingBreachGroup.visible = false;
+      this.ceilingBreachGroup.scale.setScalar(1.0);
       this.ceilingVentGrate.rotation.z = 0;
       this.ceilingVentGrate.position.y = 2.39;
       return;
     }
     this.ceilingBreachGroup.visible = true;
+    this.ceilingBreachGroup.scale.setScalar(isGiant ? 1.85 : 1.0);
     this.ceilingBreachGroup.position.y = 1.25 - amount * 1.25;
-    this.ceilingVentGrate.rotation.z = amount * 0.55;
-    this.ceilingVentGrate.position.y = 2.39 - amount * 0.15;
+    this.ceilingVentGrate.rotation.z = amount * 0.65;
+    this.ceilingVentGrate.position.y = 2.39 - amount * 0.18;
   }
 
   public setDangerEmergency(level: number, time: number): void {

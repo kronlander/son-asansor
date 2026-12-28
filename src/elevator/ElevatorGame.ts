@@ -110,6 +110,7 @@ export class ElevatorGame {
   private dyingTimer = 0;
   private dualTimer = 0;
   private dualBetrayed = false;
+  private isGiantBreach = false;
   private keys = new Set<string>();
 
   private animFrameId = 0;
@@ -221,7 +222,13 @@ export class ElevatorGame {
             18 + Math.floor(Math.random() * 5),
             7 + Math.floor(Math.random() * 3),
           ];
-    this.ceilingBreachFloors = startF >= 100 ? [68, 29] : [25 + Math.floor(Math.random() * 6)];
+    this.ceilingBreachFloors =
+      startF >= 100
+        ? [65 + Math.floor(Math.random() * 14), 24 + Math.floor(Math.random() * 10)]
+        : Math.random() < 0.75
+        ? [16 + Math.floor(Math.random() * 18)]
+        : [];
+    this.isGiantBreach = false;
     this.scene.setBreakdownState(false);
     this.scene.setCeilingBreachAmount(0);
     this.scene.setDoorGrabHandVisible(false);
@@ -533,28 +540,20 @@ export class ElevatorGame {
     const chosenFloors = pool.slice(0, totalStops).sort((a, b) => b - a);
 
     const kinds: EncounterKind[] = [];
-    // Ensure a good dramatic mix: humans, mimics, stalkers, crawlers, chases, and 1-2 empty
+    // 100% randomized encounter mix from the very first stop!
     for (let i = 0; i < totalStops; i++) {
-      if (i === 0) {
-        kinds.push('human'); // First stop teaches saving a human
-      } else if (i === 1) {
-        kinds.push('mimic'); // Second stop introduces a mimic
-      } else if (i === totalStops - 1) {
-        kinds.push('chase'); // Climax near ground floor
-      } else {
-        const r = Math.random();
-        if (r < 0.14) kinds.push('human');
-        else if (r < 0.27) kinds.push('crowd_humans');
-        else if (r < 0.39) kinds.push('crowd_mixed');
-        else if (r < 0.52) kinds.push('dual_visitor');
-        else if (r < 0.63) kinds.push('visitor');
-        else if (r < 0.74) kinds.push('mimic');
-        else if (r < 0.82) kinds.push('decoy');
-        else if (r < 0.89) kinds.push('jammer');
-        else if (r < 0.94) kinds.push('side_ambush');
-        else if (r < 0.97) kinds.push('stalker');
-        else kinds.push('crawler');
-      }
+      const r = Math.random();
+      if (r < 0.16) kinds.push('human');
+      else if (r < 0.28) kinds.push('crowd_humans');
+      else if (r < 0.40) kinds.push('crowd_mixed');
+      else if (r < 0.52) kinds.push('dual_visitor');
+      else if (r < 0.62) kinds.push('visitor');
+      else if (r < 0.73) kinds.push('mimic');
+      else if (r < 0.81) kinds.push('decoy');
+      else if (r < 0.88) kinds.push('jammer');
+      else if (r < 0.93) kinds.push('side_ambush');
+      else if (r < 0.97) kinds.push('stalker');
+      else kinds.push('crawler');
     }
 
     return chosenFloors.map((floor, idx) => {
@@ -845,19 +844,29 @@ export class ElevatorGame {
         return;
       }
 
-      // Trigger ceiling breach event
+      // Trigger rare ceiling breach (40% chance of Giant Boss Breach!)
       if (this.ceilingBreachFloors.length > 0 && intFloor <= this.ceilingBreachFloors[0]) {
         this.ceilingBreachFloors.shift();
         this.phase = 'ceiling_breach';
         this.phaseTimer = 0;
         this.strugglePresses = 0;
+        this.isGiantBreach = Math.random() < 0.45;
         this.sound.setAmbienceMoving(false);
         this.sound.playSpark();
         this.sound.playMonsterSting();
-        this.scene.addShake(0.14);
+        this.sound.playMonsterRoar();
+        this.scene.addShake(this.isGiantBreach ? 0.20 : 0.14);
         this.ui.onDoorStateChange(true, false);
-        this.ui.onStruggleChange(true, 'TAVANI DELİYOR! 3 KEZ SPACE BAS! (0/3)', 0);
-        this.ui.onSubtitle('TAVANDAN BİR ŞEY İNİYOR! 3 KEZ SPACE BAS (VEYA Q İLE VUR)!', true);
+        const label = this.isGiantBreach
+          ? `DEV YARATIK TAVANI DELDİ! 3 KEZ SPACE BAS VEYA Q İLE VUR! (0/3)`
+          : `TAVANI DELİYOR! 3 KEZ SPACE BAS! (0/3)`;
+        this.ui.onStruggleChange(true, label, 0);
+        this.ui.onSubtitle(
+          this.isGiantBreach
+            ? 'DEV YARATIK TAVANI PARÇALADI! Q İLE VURUP KAÇIRT VEYA 3 KEZ SPACE BAS!'
+            : 'TAVANDAN BİR ŞEY İNİYOR! 3 KEZ SPACE BAS (VEYA Q İLE VUR)!',
+          true
+        );
         return;
       }
 
@@ -949,8 +958,11 @@ export class ElevatorGame {
     if (this.phase === 'ceiling_breach') {
       const pct = (this.strugglePresses / 3) * 100;
       const breachAmt = Math.max(0.15, 0.85 - (this.strugglePresses / 3) * 0.7);
-      this.scene.setCeilingBreachAmount(breachAmt);
-      this.ui.onStruggleChange(true, `TAVANI DELİYOR! 3 KEZ SPACE BAS! (${this.strugglePresses}/3)`, pct);
+      this.scene.setCeilingBreachAmount(breachAmt, this.isGiantBreach);
+      const label = this.isGiantBreach
+        ? `DEV YARATIK TAVANI DELDİ! 3 KEZ SPACE BAS! (${this.strugglePresses}/3)`
+        : `TAVANI DELİYOR! 3 KEZ SPACE BAS! (${this.strugglePresses}/3)`;
+      this.ui.onStruggleChange(true, label, pct);
       this.ui.onDangerLevel(breachAmt);
 
       if (this.strugglePresses >= 3) {
