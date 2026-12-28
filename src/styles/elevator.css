@@ -539,6 +539,75 @@ body {
   color: var(--muted);
 }
 
+/* Dual Visitor Interrogation Panel */
+#dual-visitor-panel {
+  pointer-events: auto;
+  align-self: center;
+  width: min(620px, 94vw);
+  background: rgba(9, 11, 16, 0.93);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 140, 58, 0.5);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+}
+
+.dual-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--amber);
+  margin-bottom: 8px;
+}
+
+.dual-warn {
+  color: #ff6b5b;
+}
+
+#dual-timer-bar {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #ff3b28, #ffd166);
+  transition: width 0.08s linear;
+}
+
+.dual-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.dual-card {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dual-card strong {
+  font-size: 13px;
+  color: #fff;
+}
+
+.dual-speech {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #d6dce6;
+}
+
+.dual-clue {
+  font-size: 11.5px;
+  color: #ffd166;
+  background: rgba(255, 209, 102, 0.08);
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
 /* Visitor Interrogation Panel */
 #visitor-panel {
   pointer-events: auto;

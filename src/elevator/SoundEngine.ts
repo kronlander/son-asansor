@@ -11,12 +11,12 @@ export class SoundEngine {
   private musicTimer: number | null = null;
   private musicGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
-  private volume = 0.75;
+  private volume = 1.0;
   private muted = false;
 
   public init(): void {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state !== 'running') {
         void this.ctx.resume();
       }
       return;
@@ -27,6 +27,9 @@ export class SoundEngine {
     this.masterGain.gain.value = this.muted ? 0 : this.volume;
     this.masterGain.connect(this.ctx.destination);
     this.noiseBuffer = this.createNoiseBuffer(2.0);
+    if (this.ctx.state !== 'running') {
+      void this.ctx.resume();
+    }
   }
 
   public setVolume(v: number): void {
@@ -61,11 +64,11 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     this.humGain = this.ctx.createGain();
     this.humGain.gain.setValueAtTime(0.001, now);
-    this.humGain.gain.exponentialRampToValueAtTime(0.11, now + 1.0);
+    this.humGain.gain.exponentialRampToValueAtTime(0.22, now + 0.8);
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 160;
+    filter.frequency.value = 240;
 
     this.humOsc1 = this.ctx.createOscillator();
     this.humOsc1.type = 'sawtooth';
@@ -88,7 +91,7 @@ export class SoundEngine {
   private startMusic(): void {
     if (!this.ctx || !this.masterGain || this.musicTimer !== null) return;
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.085;
+    this.musicGain.gain.value = 0.22;
     this.musicGain.connect(this.masterGain);
 
     // Haunting minor-key horror notes (C3, Eb3, G3, B3, Ab2, F#3)
@@ -177,7 +180,7 @@ export class SoundEngine {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, now + startOffset);
       gain.gain.setValueAtTime(0.001, now + startOffset);
-      gain.gain.linearRampToValueAtTime(0.28, now + startOffset + 0.015);
+      gain.gain.linearRampToValueAtTime(0.48, now + startOffset + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + dur);
       osc.connect(gain);
       gain.connect(this.masterGain!);
@@ -206,7 +209,7 @@ export class SoundEngine {
 
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.01, now);
-    gain.gain.linearRampToValueAtTime(0.22, now + 0.12);
+    gain.gain.linearRampToValueAtTime(0.44, now + 0.12);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
 
     src.connect(filter);
@@ -268,7 +271,7 @@ export class SoundEngine {
     filter.frequency.value = heavy ? 190 : 420;
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(heavy ? 0.22 : 0.1, now);
+    gain.gain.setValueAtTime(heavy ? 0.42 : 0.26, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.16 : 0.09));
 
     src.connect(filter);
@@ -548,7 +551,7 @@ export class SoundEngine {
     formant.Q.value = 4.5;
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.14, now + 0.04);
+    gain.gain.linearRampToValueAtTime(0.32, now + 0.04);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
 
     osc.connect(formant);
@@ -670,8 +673,8 @@ export class SoundEngine {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(f, now + offset);
         g.gain.setValueAtTime(0.001, now + offset);
-        g.gain.linearRampToValueAtTime(0.12, now + offset + 0.02);
-        g.gain.setValueAtTime(0.12, now + offset + dur - 0.02);
+        g.gain.linearRampToValueAtTime(0.26, now + offset + 0.02);
+        g.gain.setValueAtTime(0.26, now + offset + dur - 0.02);
         g.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
         osc.connect(g);
         g.connect(this.masterGain!);

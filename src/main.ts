@@ -1,5 +1,5 @@
 import { ElevatorGame } from './elevator/ElevatorGame';
-import { Difficulty, EndingKind, GameStats, VisitorProfile } from './elevator/types';
+import { Difficulty, DualVisitorState, EndingKind, GameStats, VisitorProfile } from './elevator/types';
 
 const container = document.getElementById('game-container')!;
 const mainMenu = document.getElementById('main-menu')!;
@@ -106,6 +106,15 @@ const strugglePanel = document.getElementById('struggle-panel')!;
 const struggleLabel = document.getElementById('struggle-label')!;
 const struggleBar = document.getElementById('struggle-bar')!;
 
+const dualVisitorPanel = document.getElementById('dual-visitor-panel')!;
+const dualTimerBar = document.getElementById('dual-timer-bar')!;
+const dualLeftName = document.getElementById('dual-left-name')!;
+const dualLeftSpeech = document.getElementById('dual-left-speech')!;
+const dualLeftClue = document.getElementById('dual-left-clue')!;
+const dualRightName = document.getElementById('dual-right-name')!;
+const dualRightSpeech = document.getElementById('dual-right-speech')!;
+const dualRightClue = document.getElementById('dual-right-clue')!;
+
 const visitorPanel = document.getElementById('visitor-panel')!;
 const visitorName = document.getElementById('visitor-name')!;
 const visitorSpeech = document.getElementById('visitor-speech')!;
@@ -194,6 +203,20 @@ const game = new ElevatorGame(container, {
       });
       visitorQuestions.appendChild(btn);
     });
+  },
+  onDualVisitorChange: (state: DualVisitorState | null) => {
+    if (!state) {
+      dualVisitorPanel.classList.add('hidden');
+      return;
+    }
+    dualVisitorPanel.classList.remove('hidden');
+    dualTimerBar.style.width = `${Math.max(0, Math.min(100, state.timeLeftPct))}%`;
+    dualLeftName.textContent = state.left.name;
+    dualLeftSpeech.textContent = `"${state.left.openingLine}"`;
+    dualLeftClue.textContent = `İpucu: ${state.left.inspectClue}`;
+    dualRightName.textContent = state.right.name;
+    dualRightSpeech.textContent = `"${state.right.openingLine}"`;
+    dualRightClue.textContent = `İpucu: ${state.right.inspectClue}`;
   },
   onRepairStateChange: (active, switchesLeft, timeLeftPct) => {
     if (!active) {
@@ -382,6 +405,8 @@ btnInspectVisitor.addEventListener('click', () => {
 
 document.getElementById('btn-admit-visitor')?.addEventListener('click', () => game.admitVisitor());
 document.getElementById('btn-reject-visitor')?.addEventListener('click', () => game.triggerCloseDoor());
+document.getElementById('btn-choose-left')?.addEventListener('click', () => game.chooseDualVisitor('left'));
+document.getElementById('btn-choose-right')?.addEventListener('click', () => game.chooseDualVisitor('right'));
 
 document.getElementById('opt-volume')?.addEventListener('input', (e) => {
   game.setVolume(Number((e.target as HTMLInputElement).value));

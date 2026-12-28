@@ -63,6 +63,11 @@ export class ElevatorScene {
   private walkBob = 0;
   private gltfLoader = new GLTFLoader();
   private particles: Array<{ mesh: THREE.Mesh; vel: THREE.Vector3; life: number }> = [];
+  private apartmentIntroGroup = new THREE.Group();
+  private tableGunMesh = new THREE.Group();
+  private doorGrabHand = new THREE.Group();
+  private severedHand = new THREE.Group();
+  private severedHandVel = 0;
   private repairLight!: THREE.PointLight;
   private isBrokenDown = false;
   private menuCamPhase = 0;
@@ -130,6 +135,8 @@ export class ElevatorScene {
     this.buildLights();
     this.buildElevatorCab();
     this.buildCorridor();
+    this.buildApartmentIntro();
+    this.buildMonsterHands();
     this.loadBlenderProps();
     this.scene.add(this.passengerGroup);
 
@@ -297,6 +304,189 @@ export class ElevatorScene {
     }
     this.playerX = Math.max(-0.62, Math.min(0.62, this.playerX + dx * dt * 1.45));
     this.playerZ = Math.max(-0.42, Math.min(0.68, this.playerZ + dz * dt * 1.45));
+  }
+
+  private buildApartmentIntro(): void {
+    // Connected 50th-floor apartment room to the left of corridor (x = -1.5 to -5.2, z = -4.5 to -8.5)
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b352c, roughness: 0.85 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.7 });
+
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.1, 4.0), floorMat);
+    floor.position.set(-3.4, -0.05, -6.5);
+    this.apartmentIntroGroup.add(floor);
+
+    const ceil = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.1, 4.0), wallMat);
+    ceil.position.set(-3.4, 2.65, -6.5);
+    this.apartmentIntroGroup.add(ceil);
+
+    const backW = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.7, 4.0), wallMat);
+    backW.position.set(-5.25, 1.3, -6.5);
+    this.apartmentIntroGroup.add(backW);
+
+    const frontW = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.7, 0.15), wallMat);
+    frontW.position.set(-3.4, 1.3, -4.5);
+    this.apartmentIntroGroup.add(frontW);
+
+    const farW = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.7, 0.15), wallMat);
+    farW.position.set(-3.4, 1.3, -8.5);
+    this.apartmentIntroGroup.add(farW);
+
+    // Warm apartment lamp
+    const aptLight = new THREE.PointLight(0xffb877, 2.6, 8, 1.4);
+    aptLight.position.set(-3.3, 2.35, -6.5);
+    this.apartmentIntroGroup.add(aptLight);
+
+    // Glowing 3D TV Screen showing EAS Alert
+    const tvCanvas = document.createElement('canvas');
+    tvCanvas.width = 512;
+    tvCanvas.height = 256;
+    const tctx = tvCanvas.getContext('2d')!;
+    tctx.fillStyle = '#07090f';
+    tctx.fillRect(0, 0, 512, 256);
+    tctx.fillStyle = '#cc1a1a';
+    tctx.fillRect(0, 0, 512, 46);
+    tctx.fillStyle = '#ffffff';
+    tctx.font = 'bold 24px monospace';
+    tctx.textAlign = 'center';
+    tctx.fillText('⚠ ACİL DURUM YAYINI ⚠', 256, 32);
+    tctx.fillStyle = '#ffd166';
+    tctx.font = 'bold 20px monospace';
+    tctx.fillText('BİNADA TAKLİTÇİ VAKALARI!', 256, 102);
+    tctx.fillStyle = '#dbe4f0';
+    tctx.font = '18px monospace';
+    tctx.fillText('TÜFEĞİNİ AL VE 50. KAT', 256, 152);
+    tctx.fillText('ASANSÖRÜNE KOŞ!', 256, 184);
+
+    const tvScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.15, 0.62),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(tvCanvas) })
+    );
+    tvScreen.position.set(-5.12, 1.35, -6.5);
+    tvScreen.rotation.y = Math.PI / 2;
+    this.apartmentIntroGroup.add(tvScreen);
+
+    // Pickup Shotgun on table inside apartment
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x262930, metalness: 0.85, roughness: 0.3 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a2c1d, roughness: 0.65 });
+    const table = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.72, 1.1), woodMat);
+    table.position.set(-3.2, 0.36, -5.2);
+    this.apartmentIntroGroup.add(table);
+
+    const gBar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.62, 10), steelMat);
+    gBar.rotation.z = Math.PI / 2;
+    const gStock = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.05), woodMat);
+    gStock.position.set(-0.26, -0.02, 0);
+    this.tableGunMesh.add(gBar, gStock);
+    this.tableGunMesh.position.set(-3.2, 0.76, -5.2);
+    this.tableGunMesh.rotation.y = 0.4;
+    this.apartmentIntroGroup.add(this.tableGunMesh);
+
+    this.apartmentIntroGroup.visible = false;
+    this.scene.add(this.apartmentIntroGroup);
+  }
+
+  private buildMonsterHands(): void {
+    const fleshMat = new THREE.MeshStandardMaterial({ color: 0x5c524d, roughness: 0.5 });
+    const clawMat = new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.4 });
+    const makeHand = (target: THREE.Group) => {
+      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.16), fleshMat);
+      target.add(palm);
+      for (let i = -2; i <= 2; i++) {
+        const finger = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 0.12), clawMat);
+        finger.position.set(i * 0.028, -0.01, 0.11);
+        finger.rotation.x = 0.35;
+        target.add(finger);
+      }
+    };
+    makeHand(this.doorGrabHand);
+    this.doorGrabHand.position.set(0.06, 1.25, -0.94);
+    this.doorGrabHand.visible = false;
+    this.cabGroup.add(this.doorGrabHand);
+
+    makeHand(this.severedHand);
+    this.severedHand.visible = false;
+    this.cabGroup.add(this.severedHand);
+  }
+
+  public setDoorGrabHandVisible(visible: boolean): void {
+    this.doorGrabHand.visible = visible;
+    if (visible) {
+      this.doorGrabHand.position.y = 1.22 + Math.sin(this.cabBobPhase * 0.9) * 0.03;
+    }
+  }
+
+  public triggerSeveredHand(): void {
+    this.doorGrabHand.visible = false;
+    this.severedHand.visible = true;
+    this.severedHand.position.set(0.06, 1.2, -0.82);
+    this.severedHand.rotation.set(0.4, 0.7, 0.3);
+    this.severedHandVel = 0;
+    this.spawnImpactBurst(new THREE.Vector3(0.06, 1.2, -0.85), true);
+  }
+
+  public setApartmentIntroVisible(visible: boolean): void {
+    this.apartmentIntroGroup.visible = visible;
+    if (visible) {
+      this.tableGunMesh.visible = true;
+    }
+  }
+
+  /** Connected 3D sequence: Watch TV in 50th-floor apartment -> Grab gun -> Run out into corridor -> Board elevator */
+  public setCinematicApartmentRun(t: number): boolean {
+    const c = Math.max(0, Math.min(1, t));
+    let pickedUpGun = false;
+
+    if (c < 0.38) {
+      // Looking at the glowing EAS TV inside apartment
+      this.playerX = -3.4;
+      this.playerZ = -6.5;
+      this.lookYaw = Math.PI / 2; // Looking at -X (TV wall)
+      this.targetYaw = Math.PI / 2;
+      this.lookPitch = -0.05;
+      this.targetPitch = -0.05;
+      this.setDoorOpenAmount(1.0);
+    } else if (c < 0.54) {
+      // Turn & walk to table to grab the shotgun
+      const k = (c - 0.38) / 0.16;
+      this.playerX = -3.4 + k * 0.3;
+      this.playerZ = -6.5 + k * 1.1;
+      this.lookYaw = Math.PI / 2 - k * (Math.PI * 0.65);
+      this.targetYaw = this.lookYaw;
+      this.walkBob += 0.16;
+      if (k > 0.75) {
+        this.tableGunMesh.visible = false;
+        pickedUpGun = true;
+      }
+    } else if (c < 0.84) {
+      // Run out of apartment into corridor and straight into elevator cab!
+      pickedUpGun = true;
+      this.tableGunMesh.visible = false;
+      const k = (c - 0.54) / 0.30;
+      if (k < 0.45) {
+        const sub = k / 0.45;
+        this.playerX = -3.1 + sub * 3.1; // Exit apartment to corridor center x=0
+        this.playerZ = -5.4 + sub * 0.4;
+        this.lookYaw = -Math.PI / 2; // Facing +X toward corridor
+      } else {
+        const sub = (k - 0.45) / 0.55;
+        this.playerX = 0;
+        this.playerZ = -5.0 + sub * 5.48; // Sprint into elevator cab z=0.48
+        this.lookYaw = Math.PI; // Facing +Z into elevator
+      }
+      this.targetYaw = this.lookYaw;
+      this.walkBob += 0.25;
+      this.setDoorOpenAmount(1.0);
+    } else {
+      // Turn around inside cab as doors slam shut
+      pickedUpGun = true;
+      const k = (c - 0.84) / 0.16;
+      this.playerX = 0;
+      this.playerZ = 0.48;
+      this.lookYaw = Math.PI * (1 - k);
+      this.targetYaw = this.lookYaw;
+      this.setDoorOpenAmount(1 - k);
+    }
+    return pickedUpGun;
   }
 
   public resetPlayerPosition(): void {
@@ -948,6 +1138,13 @@ export class ElevatorScene {
     const corrFlicker = Math.random() < flickerIntensity ? 0.18 + Math.random() * 0.45 : 1.0;
     this.corridorLight.intensity = baseCorridorLight * this.corridorThemeLightMultiplier * corrFlicker;
     this.corridorBulbMat.emissiveIntensity = 1.6 * corrFlicker;
+
+    // Severed monster hand falling onto cab floor
+    if (this.severedHand.visible && this.severedHand.position.y > 0.04) {
+      this.severedHandVel += 9.8 * dt;
+      this.severedHand.position.y = Math.max(0.04, this.severedHand.position.y - this.severedHandVel * dt);
+      this.severedHand.rotation.z += 4.5 * dt;
+    }
 
     // Update 3D impact particles
     for (let i = this.particles.length - 1; i >= 0; i--) {

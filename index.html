@@ -153,6 +153,29 @@
       <div class="repair-hint">Soldaki kabloya tıkla, sağdaki aynı renge bağla</div>
     </div>
 
+    <!-- Dual Visitor Interrogation Panel (2 people, 1 is Mimic!) -->
+    <div id="dual-visitor-panel" class="hidden">
+      <div class="dual-head">
+        <span>⚠ İKİLİ SORGU — HANGİSİ İNSAN?</span>
+        <span class="dual-warn">GEÇ KALIRSAN YANINDAKİNİ ÖLDÜRÜR!</span>
+      </div>
+      <div class="repair-timer-track"><div id="dual-timer-bar"></div></div>
+      <div class="dual-grid">
+        <div class="dual-card">
+          <strong id="dual-left-name">Kişi 1</strong>
+          <p id="dual-left-speech" class="dual-speech">...</p>
+          <p id="dual-left-clue" class="dual-clue">...</p>
+          <button id="btn-choose-left" class="btn-admit" type="button">SOLDAKİNİ AL (1)</button>
+        </div>
+        <div class="dual-card">
+          <strong id="dual-right-name">Kişi 2</strong>
+          <p id="dual-right-speech" class="dual-speech">...</p>
+          <p id="dual-right-clue" class="dual-clue">...</p>
+          <button id="btn-choose-right" class="btn-admit" type="button">SAĞDAKİNİ AL (2)</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Visitor Interrogation Panel (No, I'm Not a Human style) -->
     <div id="visitor-panel" class="hidden">
       <div class="visitor-head">

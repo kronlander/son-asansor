@@ -77,6 +77,7 @@ export type EncounterKind =
   | 'human'
   | 'crowd_humans'
   | 'crowd_mixed'
+  | 'dual_visitor'
   | 'mimic'
   | 'decoy'
   | 'visitor'
@@ -103,6 +104,12 @@ export interface VisitorProfile {
 
 export type EndingKind = 'good' | 'guilt' | 'arrested' | 'dead';
 
+export interface DualVisitorState {
+  left: VisitorProfile;
+  right: VisitorProfile;
+  timeLeftPct: number;
+}
+
 export interface EncounterPlan {
   floor: number;
   kind: EncounterKind;
@@ -112,6 +119,8 @@ export interface EncounterPlan {
   blackoutThreat?: 'human' | 'crawler' | 'stalker';
   /** Visitor interrogation profile */
   visitorProfile?: VisitorProfile;
+  /** Dual visitor interrogation profiles */
+  dualProfiles?: [VisitorProfile, VisitorProfile];
   /** Optional subtitle / voice line from the hallway */
   dialogue?: string;
 }

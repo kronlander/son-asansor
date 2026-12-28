@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { ElevatorScene } from './ElevatorScene';
 import { SoundEngine } from './SoundEngine';
 import { animateEntityRig, createEntityRig, EntityRig, revertMimicStagger, setMimicFlashlightGlint, transformMimic } from './EntityBuilder';
-import { pickRandomVisitor } from './VisitorData';
+import { pickRandomVisitor, VISITOR_PROFILES } from './VisitorData';
 import {
   DIFFICULTY_CONFIGS,
   Difficulty,
+  DualVisitorState,
   EncounterKind,
   EncounterPlan,
   EndingKind,
@@ -48,6 +49,7 @@ export interface GameUICallbacks {
   onDoorStateChange: (canClose: boolean, isOpen: boolean) => void;
   onDangerLevel: (level: number) => void;
   onVisitorChange: (profile: VisitorProfile | null) => void;
+  onDualVisitorChange: (state: DualVisitorState | null) => void;
   onRepairStateChange: (active: boolean, switchesLeft: number, timeLeftPct: number) => void;
   onRepairPromptChange: (showPrompt: boolean) => void;
   onStruggleChange: (active: boolean, label: string, progressPct: number) => void;
@@ -106,6 +108,8 @@ export class ElevatorGame {
   private knockbackVel = 0;
   private dyingRig: EntityRig | null = null;
   private dyingTimer = 0;
+  private dualTimer = 0;
+  private dualBetrayed = false;
   private keys = new Set<string>();
 
   private animFrameId = 0;
@@ -215,6 +219,9 @@ export class ElevatorGame {
     this.ceilingBreachFloors = [25 + Math.floor(Math.random() * 6)];
     this.scene.setBreakdownState(false);
     this.scene.setCeilingBreachAmount(0);
+    this.scene.setDoorGrabHandVisible(false);
+    this.scene.setApartmentIntroVisible(true);
+    this.scene.applyFloorTheme(50);
     this.repairBoxOpened = false;
     this.phase = 'cinematic';
     this.phaseTimer = 0;
@@ -226,11 +233,12 @@ export class ElevatorGame {
     this.ui.onStatsChange({ ...this.stats });
     this.ui.onBatteryChange(100, false);
     this.ui.onVisitorChange(null);
+    this.ui.onDualVisitorChange(null);
     this.ui.onRepairStateChange(false, 0, 100);
     this.ui.onRepairPromptChange(false);
     this.ui.onStruggleChange(false, '', 0);
-    this.ui.onCinematicChange(true, 'broadcast');
-    this.ui.onSubtitle(null);
+    this.ui.onCinematicChange(true, 'boarding');
+    this.ui.onSubtitle('Evdeki TV\'den Acil Durum Yayını geliyor! Tüfeği alıp 50. kat asansörüne koş!', true);
     this.ui.onDoorStateChange(false, false);
     this.ui.onDangerLevel(0);
   }
@@ -238,6 +246,7 @@ export class ElevatorGame {
   public skipCinematic(): void {
     if (this.phase !== 'cinematic') return;
     this.ui.onCinematicChange(false, null);
+    this.scene.setApartmentIntroVisible(false);
     this.scene.resetPlayerPosition();
     this.scene.setDoorOpenAmount(0);
     this.sound.playDoorSlam();
@@ -255,11 +264,14 @@ export class ElevatorGame {
     this.scene.setFlashlight(false);
     this.scene.setBreakdownState(false);
     this.scene.setCeilingBreachAmount(0);
+    this.scene.setDoorGrabHandVisible(false);
+    this.scene.setApartmentIntroVisible(false);
     this.scene.setGunVisible(false);
     this.scene.resetPlayerPosition();
     this.flashlightOn = false;
     this.phase = 'menu';
     this.ui.onVisitorChange(null);
+    this.ui.onDualVisitorChange(null);
     this.ui.onRepairStateChange(false, 0, 100);
     this.ui.onRepairPromptChange(false);
     this.ui.onStruggleChange(false, '', 0);
@@ -407,7 +419,6 @@ export class ElevatorGame {
       return;
     }
     if (this.phase === 'arriving') {
-      // Allow closing right away if player reacts fast during arrival chime
       this.phase = 'door_closing';
       this.phaseTimer = 0;
       this.scene.setCloseButtonPressed(true);
@@ -417,11 +428,58 @@ export class ElevatorGame {
     }
     if (this.phase !== 'door_open') return;
     this.ui.onVisitorChange(null);
+    this.ui.onDualVisitorChange(null);
     this.phase = 'door_closing';
     this.phaseTimer = 0;
     this.scene.setCloseButtonPressed(true);
     this.sound.playDoorSlam();
     this.ui.onDoorStateChange(false, true);
+  }
+
+  public chooseDualVisitor(side: 'left' | 'right'): void {
+    if (this.phase !== 'door_open' || this.currentEncounter?.kind !== 'dual_visitor') return;
+    const item = side === 'left' ? this.crowdRigs[0] : this.crowdRigs[1];
+    const other = side === 'left' ? this.crowdRigs[1] : this.crowdRigs[0];
+    this.ui.onDualVisitorChange(null);
+
+    if (!item || item.resolved) return;
+
+    if (item.isMimic) {
+      this.triggerDualBetrayal(item, other);
+    } else {
+      item.resolved = true;
+      this.scene.scene.remove(item.rig.group);
+      this.scene.addPassengerToCab(item.rig.group, this.stats.savedCount);
+      this.stats.savedCount++;
+      this.sound.playSavedChime();
+      this.ui.onStatsChange({ ...this.stats });
+      if (other && other.isMimic) {
+        transformMimic(other.rig);
+        this.sound.playMonsterRoar();
+        this.ui.onSubtitle('DOĞRU SEÇİM! ŞİMDİ TAKLİTÇİYE KAPIYI KAPAT [SPACE]!', true);
+      }
+    }
+  }
+
+  private triggerDualBetrayal(
+    mimicItem: { rig: EntityRig; isMimic: boolean; resolved: boolean },
+    victimItem?: { rig: EntityRig; isMimic: boolean; resolved: boolean }
+  ): void {
+    if (this.dualBetrayed) return;
+    this.dualBetrayed = true;
+    this.ui.onDualVisitorChange(null);
+    transformMimic(mimicItem.rig);
+    this.sound.playMonsterRoar();
+    this.scene.addShake(0.14);
+
+    if (victimItem && !victimItem.resolved) {
+      victimItem.resolved = true;
+      this.sound.playHumanVoice(true);
+      this.scene.spawnImpactBurst(victimItem.rig.group.position.clone().add(new THREE.Vector3(0, 1.45, 0)), false);
+      this.dyingRig = victimItem.rig;
+      this.dyingTimer = 0;
+    }
+    this.ui.onSubtitle('GEÇ KALDIN! YANINDAKİNİ PARÇALADI — HEMEN KAPIYI KAPAT VEYA VUR!', true);
   }
 
   public admitVisitor(): void {
@@ -479,17 +537,17 @@ export class ElevatorGame {
         kinds.push('chase'); // Climax near ground floor
       } else {
         const r = Math.random();
-        if (r < 0.16) kinds.push('human');
-        else if (r < 0.30) kinds.push('crowd_humans');
-        else if (r < 0.43) kinds.push('crowd_mixed');
-        else if (r < 0.56) kinds.push('visitor');
-        else if (r < 0.68) kinds.push('mimic');
-        else if (r < 0.77) kinds.push('decoy');
-        else if (r < 0.85) kinds.push('jammer');
-        else if (r < 0.91) kinds.push('side_ambush');
-        else if (r < 0.95) kinds.push('stalker');
-        else if (r < 0.98) kinds.push('crawler');
-        else kinds.push('blackout');
+        if (r < 0.14) kinds.push('human');
+        else if (r < 0.27) kinds.push('crowd_humans');
+        else if (r < 0.39) kinds.push('crowd_mixed');
+        else if (r < 0.52) kinds.push('dual_visitor');
+        else if (r < 0.63) kinds.push('visitor');
+        else if (r < 0.74) kinds.push('mimic');
+        else if (r < 0.82) kinds.push('decoy');
+        else if (r < 0.89) kinds.push('jammer');
+        else if (r < 0.94) kinds.push('side_ambush');
+        else if (r < 0.97) kinds.push('stalker');
+        else kinds.push('crawler');
       }
     }
 
@@ -498,10 +556,19 @@ export class ElevatorGame {
       let dialogue: string | undefined;
       let blackoutThreat: 'human' | 'crawler' | 'stalker' | undefined;
       let visitorProfile: VisitorProfile | undefined;
+      let dualProfiles: [VisitorProfile, VisitorProfile] | undefined;
 
       if (kind === 'human') dialogue = HUMAN_LINES[Math.floor(Math.random() * HUMAN_LINES.length)];
       else if (kind === 'crowd_humans') dialogue = 'Hepimiz buradayız! Kapıyı kapatma, geliyoruz!';
       else if (kind === 'crowd_mixed') dialogue = 'Çabuk binelim, arkamdaki kişiyi tanımıyorum...';
+      else if (kind === 'dual_visitor') {
+        const humans = VISITOR_PROFILES.filter((v) => v.isHuman);
+        const mimics = VISITOR_PROFILES.filter((v) => !v.isHuman);
+        const h = humans[Math.floor(Math.random() * humans.length)];
+        const m = mimics[Math.floor(Math.random() * mimics.length)];
+        dualProfiles = Math.random() > 0.5 ? [h, m] : [m, h];
+        dialogue = 'İKİMİZDEN BİRİ YALAN SÖYLÜYOR! ÇABUK SEÇ!';
+      }
       else if (kind === 'mimic' || kind === 'decoy' || kind === 'jammer') dialogue = MIMIC_LINES[Math.floor(Math.random() * MIMIC_LINES.length)];
       else if (kind === 'side_ambush') dialogue = 'Yan dairenin kapısı açıldı...';
       else if (kind === 'chase') dialogue = CHASE_LINES[Math.floor(Math.random() * CHASE_LINES.length)];
@@ -520,6 +587,7 @@ export class ElevatorGame {
         flickerRate: kind === 'stalker' ? 0.16 : kind === 'empty' ? 0.12 : 0.05,
         blackoutThreat,
         visitorProfile,
+        dualProfiles,
         dialogue,
       };
     });
@@ -550,9 +618,12 @@ export class ElevatorGame {
     this.staggerTimer = 0;
     this.knockbackVel = 0;
     this.dyingRig = null;
+    this.dualTimer = 0;
+    this.dualBetrayed = false;
     this.stalkerTimer = 0;
     this.stepSoundTimer = 0;
     this.ui.onVisitorChange(null);
+    this.ui.onDualVisitorChange(null);
 
     this.scene.updateCorridorPlaque(plan.floor);
     const theme = this.scene.applyFloorTheme(plan.floor);
@@ -586,6 +657,24 @@ export class ElevatorGame {
       this.scene.scene.add(mimicRig.group);
       this.crowdRigs.push({ rig: mimicRig, isMimic: true, resolved: false, transformZ: -5.4 });
       this.sound.playCrowdMurmur();
+    } else if (plan.kind === 'dual_visitor' && plan.dualProfiles) {
+      const [pLeft, pRight] = plan.dualProfiles;
+      if (pLeft.isHuman || pRight.isHuman) this.stats.totalHumansEncountered++;
+
+      const rigL = createEntityRig(pLeft.isHuman ? 'human' : 'mimic');
+      rigL.group.position.set(-0.34, 0, -2.35);
+      this.scene.scene.add(rigL.group);
+      this.crowdRigs.push({ rig: rigL, isMimic: !pLeft.isHuman, resolved: false, transformZ: -99 });
+
+      const rigR = createEntityRig(pRight.isHuman ? 'human' : 'mimic');
+      rigR.group.position.set(0.34, 0, -2.35);
+      this.scene.scene.add(rigR.group);
+      this.crowdRigs.push({ rig: rigR, isMimic: !pRight.isHuman, resolved: false, transformZ: -99 });
+
+      this.dualTimer = 10.0;
+      this.dualBetrayed = false;
+      this.sound.playCrowdMurmur();
+      this.ui.onDualVisitorChange({ left: pLeft, right: pRight, timeLeftPct: 100 });
     } else if (plan.kind === 'visitor') {
       if (plan.visitorProfile?.isHuman) {
         this.stats.totalHumansEncountered++;
@@ -684,11 +773,12 @@ export class ElevatorGame {
       this.dyingRig.group.position.y = t * 0.12;
     }
 
-    // Only show shotgun during active door/breach/grab threats
+    // Only show shotgun during active door/breach/grab threats (or after picking it up in apartment!)
     const showGun =
       this.phase === 'door_open' ||
       this.phase === 'door_grab' ||
-      this.phase === 'ceiling_breach';
+      this.phase === 'ceiling_breach' ||
+      (this.phase === 'cinematic' && this.phaseTimer >= 4.0);
     this.scene.setGunVisible(showGun);
 
     this.updatePhase(dt);
@@ -710,11 +800,12 @@ export class ElevatorGame {
     }
 
     if (this.phase === 'cinematic') {
-      if (this.phaseTimer < 4.5) {
-        this.ui.onCinematicChange(true, 'broadcast');
-      } else if (this.phaseTimer < 7.6) {
-        this.ui.onCinematicChange(true, 'boarding');
-        this.scene.setCinematicBoarding((this.phaseTimer - 4.5) / 3.1);
+      const totalDur = 7.8;
+      if (this.phaseTimer < totalDur) {
+        const picked = this.scene.setCinematicApartmentRun(this.phaseTimer / totalDur);
+        if (picked && this.phaseTimer < 4.5) {
+          this.sound.playSwitchClick();
+        }
       } else {
         this.skipCinematic();
       }
@@ -825,6 +916,7 @@ export class ElevatorGame {
     if (this.phase === 'door_grab') {
       const pct = (this.strugglePresses / 3) * 100;
       this.scene.setDoorOpenAmount(0.36 - (pct / 100) * 0.28);
+      this.scene.setDoorGrabHandVisible(true);
       this.ui.onStruggleChange(true, `KAPIYI TUTUYOR! 3 KEZ SPACE BAS! (${this.strugglePresses}/3)`, pct);
       this.ui.onDangerLevel(0.85);
       if (this.primaryRig) {
@@ -834,10 +926,15 @@ export class ElevatorGame {
 
       if (this.strugglePresses >= 3) {
         this.ui.onStruggleChange(false, '', 0);
+        this.scene.triggerSeveredHand();
+        this.sound.playMonsterRoar();
+        this.sound.playDoorSlam();
         this.scene.setDoorOpenAmount(0);
         this.scene.setCloseButtonPressed(false);
+        this.ui.onSubtitle('ELİNİ KOPARDIN! Kapı kapandı!', false);
         this.resolveDoorClosed();
       } else if (this.phaseTimer >= 8.0) {
+        this.scene.setDoorGrabHandVisible(false);
         this.ui.onStruggleChange(false, '', 0);
         if (this.primaryRig) this.triggerJumpscare(this.primaryRig);
       }
@@ -952,6 +1049,47 @@ export class ElevatorGame {
         } else if (this.chaserRig) {
           transformMimic(this.chaserRig);
           this.triggerJumpscare(this.chaserRig);
+        }
+      }
+      return;
+    }
+
+    // Update dual-visitor betrayal timer & animations
+    if (enc.kind === 'dual_visitor' && this.crowdRigs.length === 2) {
+      if (!this.dualBetrayed) {
+        this.dualTimer -= dt;
+        const pct = Math.max(0, (this.dualTimer / 10.0) * 100);
+        if (enc.dualProfiles) {
+          this.ui.onDualVisitorChange({
+            left: enc.dualProfiles[0],
+            right: enc.dualProfiles[1],
+            timeLeftPct: pct,
+          });
+        }
+        this.crowdRigs.forEach((c) => {
+          if (!c.resolved) animateEntityRig(c.rig, this.totalTime, 0, dt);
+        });
+        if (this.dualTimer <= 0) {
+          const mimicItem = this.crowdRigs.find((c) => c.isMimic);
+          const victimItem = this.crowdRigs.find((c) => !c.isMimic);
+          if (mimicItem) {
+            this.triggerDualBetrayal(mimicItem, victimItem);
+          }
+        }
+      } else {
+        const mimicItem = this.crowdRigs.find((c) => c.isMimic && !c.resolved);
+        if (mimicItem) {
+          const spd = cfg.mimicSprintSpeed * 0.85;
+          mimicItem.rig.group.position.z += spd * dt;
+          animateEntityRig(mimicItem.rig, this.totalTime, spd, dt);
+          if (mimicItem.rig.group.position.z >= -1.12) {
+            if (doorPassable) {
+              this.triggerJumpscare(mimicItem.rig);
+              return;
+            } else {
+              mimicItem.rig.group.position.z = -1.12;
+            }
+          }
         }
       }
       return;
