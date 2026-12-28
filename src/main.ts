@@ -1,0 +1,241 @@
+import { ElevatorGame } from './elevator/ElevatorGame';
+import { Difficulty, EndingKind, GameStats, VisitorProfile } from './elevator/types';
+
+const container = document.getElementById('game-container')!;
+const mainMenu = document.getElementById('main-menu')!;
+const hud = document.getElementById('hud')!;
+const endingScreen = document.getElementById('ending-screen')!;
+const dangerVignette = document.getElementById('danger-vignette')!;
+
+const hudFloor = document.getElementById('hud-floor')!;
+const hudSaved = document.getElementById('hud-saved')!;
+const hudLocked = document.getElementById('hud-locked')!;
+const hudBattery = document.getElementById('hud-battery')!;
+const subtitleBox = document.getElementById('subtitle-box')!;
+const btnCloseDoor = document.getElementById('btn-close-door')!;
+const btnFlashlight = document.getElementById('btn-flashlight')!;
+
+const repairPanel = document.getElementById('repair-panel')!;
+const repairLeft = document.getElementById('repair-left')!;
+const repairTimerBar = document.getElementById('repair-timer-bar')!;
+const breakerBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.breaker-btn'));
+
+const visitorPanel = document.getElementById('visitor-panel')!;
+const visitorName = document.getElementById('visitor-name')!;
+const visitorSpeech = document.getElementById('visitor-speech')!;
+const visitorClue = document.getElementById('visitor-clue')!;
+const visitorQuestions = document.getElementById('visitor-questions')!;
+const btnInspectVisitor = document.getElementById('btn-inspect-visitor')!;
+
+const endingBadge = document.getElementById('ending-badge')!;
+const endingRank = document.getElementById('ending-rank')!;
+const endingTitle = document.getElementById('ending-title')!;
+const endingDesc = document.getElementById('ending-desc')!;
+const endSaved = document.getElementById('end-saved')!;
+const endLocked = document.getElementById('end-locked')!;
+const endBlocked = document.getElementById('end-blocked')!;
+const endFloor = document.getElementById('end-floor')!;
+
+const bestRecordPill = document.getElementById('best-record-pill')!;
+const bestRankVal = document.getElementById('best-rank-val')!;
+const bestSavedVal = document.getElementById('best-saved-val')!;
+
+let selectedDifficulty: Difficulty = 'normal';
+let activeVisitor: VisitorProfile | null = null;
+
+function syncBestRecord(): void {
+  const bestRank = localStorage.getItem('last_elevator_best_rank');
+  const bestSaved = localStorage.getItem('last_elevator_best_saved');
+  if (bestRank && bestSaved) {
+    bestRankVal.textContent = bestRank;
+    bestSavedVal.textContent = bestSaved;
+    bestRecordPill.classList.remove('hidden');
+  }
+}
+syncBestRecord();
+
+const game = new ElevatorGame(container, {
+  onFloorChange: (floor) => {
+    hudFloor.textContent = floor < 10 ? `0${floor}` : `${floor}`;
+  },
+  onStatsChange: (stats: GameStats) => {
+    hudSaved.textContent = String(stats.savedCount);
+    hudLocked.textContent = String(stats.lockedOutCount);
+  },
+  onBatteryChange: (pct, on) => {
+    hudBattery.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    btnFlashlight.classList.toggle('on', on);
+  },
+  onSubtitle: (text, isWarning = false) => {
+    if (!text) {
+      subtitleBox.classList.add('hidden');
+      subtitleBox.classList.remove('warning');
+      return;
+    }
+    subtitleBox.textContent = text;
+    subtitleBox.classList.remove('hidden');
+    subtitleBox.classList.toggle('warning', isWarning);
+  },
+  onDoorStateChange: (canClose) => {
+    btnCloseDoor.classList.toggle('ready', canClose);
+  },
+  onDangerLevel: (level) => {
+    dangerVignette.style.opacity = String(level * 0.9);
+  },
+  onVisitorChange: (profile) => {
+    activeVisitor = profile;
+    if (!profile) {
+      visitorPanel.classList.add('hidden');
+      return;
+    }
+    visitorPanel.classList.remove('hidden');
+    visitorName.textContent = profile.name;
+    visitorSpeech.textContent = `"${profile.openingLine}"`;
+    visitorClue.classList.add('hidden');
+    visitorClue.textContent = profile.inspectClue;
+    visitorQuestions.innerHTML = '';
+    profile.questions.forEach((q) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'q-btn';
+      btn.textContent = `❓ ${q.prompt}`;
+      btn.addEventListener('click', () => {
+        visitorSpeech.textContent = `"${q.answer}"`;
+        btn.disabled = true;
+        btn.style.opacity = '0.5';
+      });
+      visitorQuestions.appendChild(btn);
+    });
+  },
+  onRepairStateChange: (active, switchesLeft, timeLeftPct) => {
+    if (!active) {
+      repairPanel.classList.add('hidden');
+      breakerBtns.forEach((b) => {
+        b.classList.remove('fixed');
+        b.querySelector('span')!.textContent = '[AÇ]';
+      });
+      return;
+    }
+    repairPanel.classList.remove('hidden');
+    repairLeft.textContent = `${switchesLeft} Şalter Kaldı`;
+    repairTimerBar.style.width = `${Math.max(0, Math.min(100, timeLeftPct))}%`;
+  },
+  onEnding: (ending: EndingKind, stats: GameStats) => {
+    hud.classList.add('hidden');
+    visitorPanel.classList.add('hidden');
+    repairPanel.classList.add('hidden');
+    endingScreen.classList.remove('hidden');
+
+    endSaved.textContent = String(stats.savedCount);
+    endLocked.textContent = String(stats.lockedOutCount);
+    endBlocked.textContent = String(stats.monstersBlocked);
+    endFloor.textContent = String(stats.currentFloor);
+
+    endingBadge.className = `ending-badge ${ending}`;
+    let rank = 'F';
+    if (ending === 'good') {
+      rank = stats.lockedOutCount === 0 ? 'S' : 'A';
+      endingBadge.textContent = 'İYİ SON • KURTULUŞ';
+      endingTitle.textContent = '1. KATA ULAŞTIN';
+      endingDesc.textContent =
+        'Soğukkanlılığını korudun. Taklitçileri dışarıda tuttun ve binadaki komşularını güvenle aşağı indirdin.';
+    } else if (ending === 'guilt') {
+      rank = stats.savedCount >= 2 ? 'B' : 'C';
+      endingBadge.textContent = 'KARANLIK SON • VİCDAN AZABI';
+      endingTitle.textContent = 'HAYATTA KALDIN... AMA YALNIZ';
+      endingDesc.textContent =
+        'Asansör 1. kata ulaştı ama korku yüzünden masum insanları karanlık katlarda kilitli bıraktın. Kapının arkasındaki yumruk sesleri hâlâ kulağında.';
+    } else {
+      rank = 'F';
+      endingBadge.textContent = 'ÖLÜM • YAKALANDIN';
+      endingTitle.textContent = `${stats.currentFloor}. KATTA SONA ERDİ`;
+      endingDesc.textContent =
+        'Kapıyı zamanında kapatamadın. Asansörün ışıkları sönerken içeri giren şey insan değildi.';
+    }
+    endingRank.textContent = `DERECE: ${rank}`;
+
+    const prevSaved = Number(localStorage.getItem('last_elevator_best_saved') || '0');
+    if (stats.savedCount >= prevSaved) {
+      localStorage.setItem('last_elevator_best_saved', String(stats.savedCount));
+      localStorage.setItem('last_elevator_best_rank', rank);
+      syncBestRecord();
+    }
+  },
+});
+
+// Menu Tabs
+const tabPlay = document.getElementById('tab-play')!;
+const tabGuide = document.getElementById('tab-guide')!;
+const panelPlay = document.getElementById('panel-play')!;
+const panelGuide = document.getElementById('panel-guide')!;
+
+tabPlay.addEventListener('click', () => {
+  tabPlay.classList.add('active');
+  tabGuide.classList.remove('active');
+  panelPlay.classList.remove('hidden');
+  panelGuide.classList.add('hidden');
+});
+
+tabGuide.addEventListener('click', () => {
+  tabGuide.classList.add('active');
+  tabPlay.classList.remove('active');
+  panelGuide.classList.remove('hidden');
+  panelPlay.classList.add('hidden');
+});
+
+const diffNormalBtn = document.getElementById('diff-normal')!;
+const diffNightmareBtn = document.getElementById('diff-nightmare')!;
+
+diffNormalBtn.addEventListener('click', () => {
+  selectedDifficulty = 'normal';
+  diffNormalBtn.classList.add('active');
+  diffNightmareBtn.classList.remove('active');
+});
+
+diffNightmareBtn.addEventListener('click', () => {
+  selectedDifficulty = 'nightmare';
+  diffNightmareBtn.classList.add('active');
+  diffNormalBtn.classList.remove('active');
+});
+
+function startRun(): void {
+  mainMenu.classList.add('hidden');
+  endingScreen.classList.add('hidden');
+  hud.classList.remove('hidden');
+  game.start(selectedDifficulty);
+}
+
+document.getElementById('btn-start')?.addEventListener('click', startRun);
+document.getElementById('btn-retry')?.addEventListener('click', startRun);
+
+document.getElementById('btn-menu')?.addEventListener('click', () => {
+  endingScreen.classList.add('hidden');
+  hud.classList.add('hidden');
+  mainMenu.classList.remove('hidden');
+  game.returnToMenu();
+});
+
+btnCloseDoor.addEventListener('click', () => game.triggerCloseDoor());
+btnFlashlight.addEventListener('click', () => game.toggleFlashlight());
+
+breakerBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const idx = Number(btn.dataset.idx);
+    btn.classList.add('fixed');
+    btn.querySelector('span')!.textContent = '[AÇIK ✓]';
+    game.flipRepairSwitch(idx);
+  });
+});
+
+btnInspectVisitor.addEventListener('click', () => {
+  if (activeVisitor) {
+    visitorClue.classList.remove('hidden');
+  }
+});
+
+document.getElementById('btn-admit-visitor')?.addEventListener('click', () => game.admitVisitor());
+document.getElementById('btn-reject-visitor')?.addEventListener('click', () => game.triggerCloseDoor());
+
+document.getElementById('opt-volume')?.addEventListener('input', (e) => {
+  game.setVolume(Number((e.target as HTMLInputElement).value));
+});

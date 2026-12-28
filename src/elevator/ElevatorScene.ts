@@ -1,0 +1,650 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { FilmPass } from 'three/examples/jsm/postprocessing/FilmPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import {
+  createBrushedMetalTexture,
+  createExitSignTexture,
+  createTileFloorTexture,
+  createWallpaperTexture,
+  createWoodPanelTexture,
+} from './TextureFactory';
+
+/**
+ * Manages the 3D Three.js environment:
+ * - Claustrophobic steel/wood-paneled elevator cab
+ * - Sliding double metal doors
+ * - Digital floor indicator canvas texture above the doors
+ * - Physical 3D red CLOSE button on the right panel
+ * - Dark, foggy apartment corridor extending into -Z
+ * - Flickering overhead lights, flashlight spotlight, and camera shake/look
+ */
+export class ElevatorScene {
+  public readonly scene: THREE.Scene;
+  public readonly camera: THREE.PerspectiveCamera;
+  public readonly renderer: THREE.WebGLRenderer;
+  private composer!: EffectComposer;
+
+  private cabGroup = new THREE.Group();
+  private corridorGroup = new THREE.Group();
+  private passengerGroup = new THREE.Group();
+
+  private leftDoor!: THREE.Mesh;
+  private rightDoor!: THREE.Mesh;
+  private doorOpenAmount = 0; // 0 = closed, 1 = fully open
+
+  private cabLight!: THREE.PointLight;
+  private emergencyLight!: THREE.PointLight;
+  private cabTubeMat!: THREE.MeshStandardMaterial;
+  private corridorLight!: THREE.PointLight;
+  private corridorFarLight!: THREE.PointLight;
+  private corridorBulbMat!: THREE.MeshStandardMaterial;
+  private flashlight!: THREE.SpotLight;
+  private closeBtnMesh!: THREE.Mesh;
+  private closeBtnMat!: THREE.MeshStandardMaterial;
+  private raycaster = new THREE.Raycaster();
+  private onCloseBtnClick?: () => void;
+  private gltfLoader = new GLTFLoader();
+  private repairLight!: THREE.PointLight;
+  private isBrokenDown = false;
+  private menuCamPhase = 0;
+
+  private corridorSignCanvas!: HTMLCanvasElement;
+  private corridorSignCtx!: CanvasRenderingContext2D;
+  private corridorSignTex!: THREE.CanvasTexture;
+
+  private floorDisplayCanvas!: HTMLCanvasElement;
+  private floorDisplayCtx!: CanvasRenderingContext2D;
+  private floorDisplayTex!: THREE.CanvasTexture;
+  private lastDisplayedFloor = -1;
+
+  private lookYaw = 0;
+  private lookPitch = 0;
+  private targetYaw = 0;
+  private targetPitch = 0;
+  private shakeAmount = 0;
+  private cabBobPhase = 0;
+
+  private readonly baseCamPos = new THREE.Vector3(0, 1.56, 0.52);
+
+  constructor(container: HTMLElement) {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x030407);
+    this.scene.fog = new THREE.FogExp2(0x030407, 0.105);
+
+    this.camera = new THREE.PerspectiveCamera(
+      64,
+      container.clientWidth / Math.max(1, container.clientHeight),
+      0.08,
+      45
+    );
+    this.camera.position.copy(this.baseCamPos);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.renderer.setSize(container.clientWidth, container.clientHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ReinhardToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    container.appendChild(this.renderer.domElement);
+
+    this.buildLights();
+    this.buildElevatorCab();
+    this.buildCorridor();
+    this.loadBlenderProps();
+    this.scene.add(this.passengerGroup);
+
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(container.clientWidth, Math.max(1, container.clientHeight)),
+      0.55,
+      0.35,
+      0.62
+    );
+    this.composer.addPass(bloomPass);
+    const filmPass = new FilmPass(0.24);
+    this.composer.addPass(filmPass);
+    this.composer.addPass(new OutputPass());
+
+    window.addEventListener('resize', () => this.onResize(container));
+    this.renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (!this.onCloseBtnClick) return;
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      this.raycaster.setFromCamera(ndc, this.camera);
+      const hits = this.raycaster.intersectObject(this.closeBtnMesh, false);
+      if (hits.length > 0) {
+        this.onCloseBtnClick();
+      }
+    });
+  }
+
+  public setOnCloseButtonClick(cb: () => void): void {
+    this.onCloseBtnClick = cb;
+  }
+
+  private onResize(container: HTMLElement): void {
+    const w = container.clientWidth;
+    const h = Math.max(1, container.clientHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+    this.composer.setSize(w, h);
+  }
+
+  private buildLights(): void {
+    const ambient = new THREE.AmbientLight(0x1f2533, 0.85);
+    this.scene.add(ambient);
+
+    this.cabLight = new THREE.PointLight(0xffdfb0, 2.5, 6, 1.5);
+    this.cabLight.position.set(0, 2.25, 0.05);
+    this.cabLight.castShadow = true;
+    this.cabGroup.add(this.cabLight);
+
+    this.emergencyLight = new THREE.PointLight(0xff1a1a, 0, 4.5, 1.6);
+    this.emergencyLight.position.set(0, 2.32, -0.55);
+    this.cabGroup.add(this.emergencyLight);
+
+    this.repairLight = new THREE.PointLight(0xff5522, 0, 2.2, 1.8);
+    this.repairLight.position.set(-0.78, 1.35, -0.35);
+    this.cabGroup.add(this.repairLight);
+
+    this.corridorLight = new THREE.PointLight(0xdbe8ff, 2.4, 15, 1.5);
+    this.corridorLight.position.set(0, 2.45, -3.8);
+    this.corridorGroup.add(this.corridorLight);
+
+    this.corridorFarLight = new THREE.PointLight(0xaa2a2a, 0.9, 12, 1.6);
+    this.corridorFarLight.position.set(0, 2.3, -11.5);
+    this.corridorGroup.add(this.corridorFarLight);
+
+    // Player flashlight attached to camera
+    this.flashlight = new THREE.SpotLight(0xfff4dd, 0, 18, Math.PI / 6.2, 0.48, 1.3);
+    this.flashlight.position.set(0.12, -0.08, 0);
+    this.flashlight.target.position.set(0, -0.1, -6);
+    this.camera.add(this.flashlight);
+    this.camera.add(this.flashlight.target);
+    this.scene.add(this.camera);
+  }
+
+  private buildElevatorCab(): void {
+    const woodTex = createWoodPanelTexture();
+    const metalTex = createBrushedMetalTexture();
+
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: woodTex,
+      roughness: 0.72,
+      metalness: 0.15,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({
+      map: metalTex,
+      color: 0x3b4048,
+      roughness: 0.42,
+      metalness: 0.78,
+    });
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x1a1c20,
+      roughness: 0.85,
+      metalness: 0.2,
+    });
+
+    // Cab floor (width 2.2, depth 2.1, centered at z = 0.05)
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 2.1), floorMat);
+    floor.position.set(0, -0.05, 0.05);
+    floor.receiveShadow = true;
+    this.cabGroup.add(floor);
+
+    // Ceiling
+    const ceiling = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 2.1), trimMat);
+    ceiling.position.set(0, 2.45, 0.05);
+    this.cabGroup.add(ceiling);
+
+    // Overhead fluorescent tube
+    this.cabTubeMat = new THREE.MeshStandardMaterial({
+      color: 0xffeacc,
+      emissive: 0xffd7a0,
+      emissiveIntensity: 1.8,
+      roughness: 0.2,
+    });
+    const tube = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.16), this.cabTubeMat);
+    tube.position.set(0, 2.38, 0.05);
+    this.cabGroup.add(tube);
+
+    // Left, Right, Back walls
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 2.1), wallMat);
+    leftWall.position.set(-1.1, 1.2, 0.05);
+    leftWall.receiveShadow = true;
+    this.cabGroup.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 2.1), wallMat);
+    rightWall.position.set(1.1, 1.2, 0.05);
+    rightWall.receiveShadow = true;
+    this.cabGroup.add(rightWall);
+
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.45, 0.1), wallMat);
+    backWall.position.set(0, 1.2, 1.1);
+    this.cabGroup.add(backWall);
+
+    // Handrails
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x8a8f99, metalness: 0.85, roughness: 0.28 });
+    const leftRail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.7, 12), railMat);
+    leftRail.rotation.x = Math.PI / 2;
+    leftRail.position.set(-0.98, 0.92, 0.08);
+    this.cabGroup.add(leftRail);
+
+    const rightRail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.7, 12), railMat);
+    rightRail.rotation.x = Math.PI / 2;
+    rightRail.position.set(0.98, 0.92, 0.08);
+    this.cabGroup.add(rightRail);
+
+    // Front doorway frame (at z = -1.0)
+    const leftJamb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.45, 0.14), trimMat);
+    leftJamb.position.set(-0.88, 1.2, -1.0);
+    this.cabGroup.add(leftJamb);
+
+    const rightJamb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.45, 0.14), trimMat);
+    rightJamb.position.set(0.88, 1.2, -1.0);
+    this.cabGroup.add(rightJamb);
+
+    const header = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.42, 0.16), trimMat);
+    header.position.set(0, 2.25, -1.0);
+    this.cabGroup.add(header);
+
+    // Digital floor display above the doors
+    this.floorDisplayCanvas = document.createElement('canvas');
+    this.floorDisplayCanvas.width = 256;
+    this.floorDisplayCanvas.height = 128;
+    this.floorDisplayCtx = this.floorDisplayCanvas.getContext('2d')!;
+    this.floorDisplayTex = new THREE.CanvasTexture(this.floorDisplayCanvas);
+
+    const displayPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.48, 0.24),
+      new THREE.MeshBasicMaterial({ map: this.floorDisplayTex })
+    );
+    displayPlane.position.set(0, 2.24, -0.915);
+    this.cabGroup.add(displayPlane);
+    this.updateFloorDisplay(50, false);
+
+    // Sliding Steel Doors (opening width: 1.32 total, each door 0.68 wide)
+    const doorMat = new THREE.MeshStandardMaterial({
+      map: metalTex,
+      color: 0x868d96,
+      metalness: 0.78,
+      roughness: 0.34,
+    });
+    this.leftDoor = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.06, 0.05), doorMat);
+    this.leftDoor.position.set(-0.34, 1.03, -0.96);
+    this.leftDoor.castShadow = true;
+    this.leftDoor.receiveShadow = true;
+    this.cabGroup.add(this.leftDoor);
+
+    this.rightDoor = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.06, 0.05), doorMat);
+    this.rightDoor.position.set(0.34, 1.03, -0.96);
+    this.rightDoor.castShadow = true;
+    this.rightDoor.receiveShadow = true;
+    this.cabGroup.add(this.rightDoor);
+
+    // Physical 3D Button Panel on right jamb
+    const panel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.42, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0x1a1c20, metalness: 0.8, roughness: 0.3 })
+    );
+    panel.position.set(0.84, 1.18, -0.92);
+    this.cabGroup.add(panel);
+
+    this.closeBtnMat = new THREE.MeshStandardMaterial({
+      color: 0xcc2222,
+      emissive: 0xaa1111,
+      emissiveIntensity: 1.2,
+      roughness: 0.3,
+    });
+    this.closeBtnMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.03, 18), this.closeBtnMat);
+    this.closeBtnMesh.rotation.x = Math.PI / 2;
+    this.closeBtnMesh.position.set(0.84, 1.12, -0.895);
+    this.cabGroup.add(this.closeBtnMesh);
+
+    this.scene.add(this.cabGroup);
+  }
+
+  private buildCorridor(): void {
+    const wallTex = createWallpaperTexture();
+    const tileTex = createTileFloorTexture();
+
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: wallTex,
+      roughness: 0.9,
+      metalness: 0.04,
+    });
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: tileTex,
+      roughness: 0.68,
+      metalness: 0.12,
+    });
+    const ceilingMat = new THREE.MeshStandardMaterial({
+      color: 0x141518,
+      roughness: 0.95,
+    });
+
+    // Corridor extends from z = -1.05 to z = -17.0
+    const length = 16.5;
+    const centerZ = -1.05 - length / 2;
+
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.1, length), floorMat);
+    floor.position.set(0, -0.05, centerZ);
+    floor.receiveShadow = true;
+    this.corridorGroup.add(floor);
+
+    const ceiling = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.1, length), ceilingMat);
+    ceiling.position.set(0, 2.65, centerZ);
+    this.corridorGroup.add(ceiling);
+
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.7, length), wallMat);
+    leftWall.position.set(-1.5, 1.3, centerZ);
+    leftWall.receiveShadow = true;
+    this.corridorGroup.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.7, length), wallMat);
+    rightWall.position.set(1.5, 1.3, centerZ);
+    rightWall.receiveShadow = true;
+    this.corridorGroup.add(rightWall);
+
+    // End wall of corridor
+    const endWall = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.7, 0.2), wallMat);
+    endWall.position.set(0, 1.3, -17.4);
+    this.corridorGroup.add(endWall);
+
+    // Repeating pillars / apartment doors along the corridor for depth
+    const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0x191412, roughness: 0.85 });
+    for (let z = -3.5; z >= -15.5; z -= 4.0) {
+      const lPillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.65, 0.24), doorFrameMat);
+      lPillar.position.set(-1.38, 1.3, z);
+      this.corridorGroup.add(lPillar);
+
+      const rPillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.65, 0.24), doorFrameMat);
+      rPillar.position.set(1.38, 1.3, z);
+      this.corridorGroup.add(rPillar);
+
+      // Apartment side doors
+      const sideDoor = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.05, 0.9), doorFrameMat);
+      sideDoor.position.set(z % 8 === -3.5 ? -1.42 : 1.42, 1.02, z - 1.5);
+      this.corridorGroup.add(sideDoor);
+    }
+
+    // Hanging flickering light bulb in corridor
+    this.corridorBulbMat = new THREE.MeshStandardMaterial({
+      color: 0xddeeff,
+      emissive: 0xbcd4ff,
+      emissiveIntensity: 1.5,
+    });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), this.corridorBulbMat);
+    bulb.position.set(0, 2.52, -4.5);
+    this.corridorGroup.add(bulb);
+
+    // Ceiling pipe running down the corridor
+    const pipeMat = new THREE.MeshStandardMaterial({ color: 0x2b2d31, metalness: 0.75, roughness: 0.4 });
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, length, 10), pipeMat);
+    pipe.rotation.x = Math.PI / 2;
+    pipe.position.set(-1.15, 2.48, centerZ);
+    this.corridorGroup.add(pipe);
+
+    // Glowing green ÇIKIŞ sign at the far end
+    const exitSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.65, 0.3),
+      new THREE.MeshBasicMaterial({ map: createExitSignTexture() })
+    );
+    exitSign.position.set(0, 2.25, -15.8);
+    this.corridorGroup.add(exitSign);
+
+    // Painted floor plaque on the corridor wall
+    this.corridorSignCanvas = document.createElement('canvas');
+    this.corridorSignCanvas.width = 256;
+    this.corridorSignCanvas.height = 128;
+    this.corridorSignCtx = this.corridorSignCanvas.getContext('2d')!;
+    this.corridorSignTex = new THREE.CanvasTexture(this.corridorSignCanvas);
+    const plaque = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.75, 0.38),
+      new THREE.MeshBasicMaterial({ map: this.corridorSignTex })
+    );
+    plaque.position.set(-1.41, 1.55, -4.2);
+    plaque.rotation.y = Math.PI / 2;
+    this.corridorGroup.add(plaque);
+    this.updateCorridorPlaque(50);
+
+    this.scene.add(this.corridorGroup);
+  }
+
+  public updateCorridorPlaque(floor: number): void {
+    const ctx = this.corridorSignCtx;
+    ctx.fillStyle = '#1b1d19';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.strokeStyle = '#3f443b';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(4, 4, 248, 120);
+    ctx.fillStyle = '#c8cbb8';
+    ctx.font = 'bold 54px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`KAT ${floor}`, 128, 66);
+    this.corridorSignTex.needsUpdate = true;
+  }
+
+  public updateFloorDisplay(floor: number, danger = false): void {
+    const rounded = Math.max(1, Math.min(50, Math.round(floor)));
+    if (rounded === this.lastDisplayedFloor && !danger) return;
+    this.lastDisplayedFloor = rounded;
+
+    const ctx = this.floorDisplayCtx;
+    ctx.fillStyle = '#090b0d';
+    ctx.fillRect(0, 0, 256, 128);
+
+    ctx.strokeStyle = '#2b3038';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(4, 4, 248, 120);
+
+    ctx.fillStyle = danger ? '#ff2a2a' : '#ff6b2b';
+    ctx.font = 'bold 76px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const text = rounded < 10 ? `0${rounded}` : `${rounded}`;
+    ctx.fillText(text, 128, 66);
+
+    this.floorDisplayTex.needsUpdate = true;
+  }
+
+  public setFogDensity(density: number): void {
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.density = density;
+    }
+  }
+
+  public setDoorOpenAmount(amount: number): void {
+    this.doorOpenAmount = Math.max(0, Math.min(1, amount));
+    // Slide doors outward
+    const offset = this.doorOpenAmount * 0.63;
+    this.leftDoor.position.x = -0.34 - offset;
+    this.rightDoor.position.x = 0.34 + offset;
+  }
+
+  public getDoorOpenAmount(): number {
+    return this.doorOpenAmount;
+  }
+
+  public setFlashlight(on: boolean): void {
+    this.flashlight.intensity = on ? 6.5 : 0;
+  }
+
+  public setCloseButtonPressed(pressed: boolean): void {
+    this.closeBtnMesh.position.z = pressed ? -0.91 : -0.895;
+    this.closeBtnMat.emissiveIntensity = pressed ? 2.6 : 1.2;
+  }
+
+  public setMouseLook(normX: number, normY: number): void {
+    this.targetYaw = -normX * 0.28;
+    this.targetPitch = -normY * 0.18;
+  }
+
+  public addShake(amount: number): void {
+    this.shakeAmount = Math.min(0.22, Math.max(this.shakeAmount, amount));
+  }
+
+  public addPassengerToCab(mesh: THREE.Group, slotIndex: number): void {
+    // Place rescued passengers along the sides/back of the elevator cab
+    const slots: Array<[number, number, number]> = [
+      [-0.68, 0, 0.55],
+      [0.68, 0, 0.55],
+      [-0.65, 0, 0.05],
+      [0.65, 0, 0.05],
+      [-0.35, 0, 0.72],
+      [0.35, 0, 0.72],
+      [0.0, 0, 0.75],
+      [-0.72, 0, -0.35],
+    ];
+    const [x, y, z] = slots[slotIndex % slots.length];
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = x < 0 ? 0.35 : -0.35;
+    mesh.scale.setScalar(0.92);
+    this.passengerGroup.add(mesh);
+  }
+
+  public clearPassengers(): void {
+    while (this.passengerGroup.children.length > 0) {
+      this.passengerGroup.remove(this.passengerGroup.children[0]);
+    }
+  }
+
+  private loadBlenderProps(): void {
+    const placeModel = (
+      url: string,
+      parent: THREE.Group,
+      pos: [number, number, number],
+      rotY: number,
+      scale: number
+    ) => {
+      this.gltfLoader.load(
+        url,
+        (gltf) => {
+          const obj = gltf.scene;
+          obj.position.set(...pos);
+          obj.rotation.y = rotY;
+          obj.scale.setScalar(scale);
+          obj.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              child.castShadow = true;
+              child.receiveShadow = true;
+            }
+          });
+          parent.add(obj);
+        },
+        undefined,
+        () => {
+          // Silently ignore if a model fails to load
+        }
+      );
+    };
+
+    // Custom Blender 3D Repair / Fuse Box on left elevator wall
+    placeModel('/models/elevator_repair_box.glb', this.cabGroup, [-1.02, 1.32, -0.38], Math.PI / 2, 1.0);
+    // Security camera in upper right corner of cab
+    placeModel('/models/security_cam.glb', this.cabGroup, [0.92, 2.22, -0.78], -Math.PI * 0.75, 0.75);
+
+    // Corridor Blender 3D props
+    placeModel('/models/corridor_cage_lamp.glb', this.corridorGroup, [0.0, 2.62, -4.5], 0, 1.0);
+    placeModel('/models/corridor_cage_lamp.glb', this.corridorGroup, [0.0, 2.62, -10.5], 0, 1.0);
+    placeModel('/models/radiator.glb', this.corridorGroup, [1.28, 0.0, -5.8], -Math.PI / 2, 0.9);
+    placeModel('/models/storage_crate.glb', this.corridorGroup, [-1.12, 0.0, -7.8], 0.35, 0.85);
+    placeModel('/models/apartment_door.glb', this.corridorGroup, [0.0, 0.0, -16.9], 0, 1.0);
+  }
+
+  public setBreakdownState(broken: boolean): void {
+    this.isBrokenDown = broken;
+    if (!broken) {
+      this.repairLight.intensity = 0;
+    }
+  }
+
+  public setDangerEmergency(level: number, time: number): void {
+    if (level <= 0.1) {
+      this.emergencyLight.intensity = 0;
+      return;
+    }
+    const pulse = 0.5 + 0.5 * Math.sin(time * 12);
+    this.emergencyLight.intensity = level * (1.2 + pulse * 2.2);
+  }
+
+  public update(
+    dt: number,
+    isMoving: boolean,
+    flickerIntensity: number,
+    baseCorridorLight: number,
+    isMenu = false
+  ): void {
+    // Subtle passenger breathing inside cab
+    this.passengerGroup.children.forEach((p, idx) => {
+      p.position.y = Math.sin(this.cabBobPhase * 0.25 + idx * 1.7) * 0.012;
+    });
+    // Smooth camera look or cinematic menu sway
+    if (isMenu) {
+      this.menuCamPhase += dt * 0.45;
+      this.lookYaw = Math.sin(this.menuCamPhase) * 0.16;
+      this.lookPitch = Math.cos(this.menuCamPhase * 0.7) * 0.05;
+    } else {
+      this.lookYaw += (this.targetYaw - this.lookYaw) * Math.min(1, dt * 8);
+      this.lookPitch += (this.targetPitch - this.lookPitch) * Math.min(1, dt * 8);
+    }
+
+    // Subtle elevator rattle when descending
+    let bobY = 0;
+    let bobX = 0;
+    if (isMoving) {
+      this.cabBobPhase += dt * 16;
+      bobY = Math.sin(this.cabBobPhase) * 0.0045;
+      bobX = Math.cos(this.cabBobPhase * 0.7) * 0.0025;
+    }
+
+    // Camera shake decay
+    let sx = 0;
+    let sy = 0;
+    if (this.shakeAmount > 0.001) {
+      sx = (Math.random() - 0.5) * this.shakeAmount;
+      sy = (Math.random() - 0.5) * this.shakeAmount;
+      this.shakeAmount *= Math.pow(0.02, dt);
+    }
+
+    this.camera.position.set(
+      this.baseCamPos.x + bobX + sx,
+      this.baseCamPos.y + bobY + sy,
+      this.baseCamPos.z
+    );
+    this.camera.rotation.set(this.lookPitch, this.lookYaw, 0, 'YXZ');
+
+    // Cab light subtle flicker (or heavy flicker during breakdown)
+    const cabFlicker = this.isBrokenDown
+      ? Math.random() < 0.35
+        ? 0.05
+        : 0.35
+      : Math.random() < 0.03
+      ? 0.4 + Math.random() * 0.6
+      : 1.0;
+    this.cabLight.intensity = 2.1 * cabFlicker;
+    this.cabTubeMat.emissiveIntensity = 1.6 * cabFlicker;
+    if (this.isBrokenDown) {
+      this.repairLight.intensity = 1.2 + Math.sin(this.cabBobPhase * 0.8) * 0.8;
+    }
+
+    // Corridor light flicker
+    const corrFlicker = Math.random() < flickerIntensity ? 0.08 + Math.random() * 0.35 : 1.0;
+    this.corridorLight.intensity = baseCorridorLight * corrFlicker;
+    this.corridorBulbMat.emissiveIntensity = 1.4 * corrFlicker;
+  }
+
+  public render(): void {
+    this.composer.render();
+  }
+}

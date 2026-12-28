@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SON ASANSÖR // THE LAST ELEVATOR</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/src/styles/elevator.css" />
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="vhs-scanlines"></div>
+  <div id="vignette-overlay"></div>
+  <div id="danger-vignette"></div>
+
+  <!-- Main Menu -->
+  <div id="main-menu">
+    <aside class="menu-sidebar">
+      <div class="menu-eyebrow">
+        <span class="rec-dot"></span>
+        <span>CAM 04 • ASANSÖR KABİNİ • BLENDER 3D</span>
+      </div>
+
+      <h1 class="menu-title">SON <span>ASANSÖR</span></h1>
+      <p class="menu-sub">THE LAST ELEVATOR × NO, I'M NOT A HUMAN</p>
+
+      <div id="best-record-pill" class="record-pill hidden">
+        <span>EN İYİ DERECE:</span>
+        <strong id="best-rank-val">-</strong>
+        <span class="sep">•</span>
+        <span id="best-saved-val">0</span> Kurtarılan
+      </div>
+
+      <div class="menu-tabs">
+        <button id="tab-play" class="menu-tab active" type="button">OYNA</button>
+        <button id="tab-guide" class="menu-tab" type="button">REHBER &amp; YARATIKLAR</button>
+      </div>
+
+      <!-- Play Tab -->
+      <div id="panel-play" class="tab-panel">
+        <p class="menu-desc">
+          50. kattasın. Asansörle aşağı inerken kapılar açıldığında koridordan gelenlerle konuş,
+          onları incele ve insan olmayanları dışarıda bırak. Arıza çıkarsa sigortaları onar!
+        </p>
+
+        <div class="diff-grid">
+          <button id="diff-normal" class="diff-btn active" type="button">
+            <strong>NORMAL</strong>
+            <span>50 → 1. kat, dengeli tempo</span>
+          </button>
+          <button id="diff-nightmare" class="diff-btn" type="button">
+            <strong>KABUS</strong>
+            <span>Zifiri koridor, hızlı tehditler</span>
+          </button>
+        </div>
+
+        <button id="btn-start" class="btn-primary" type="button">ASANSÖRÜ ÇALIŞTIR</button>
+
+        <div class="volume-row">
+          <label for="opt-volume">Ses Seviyesi</label>
+          <input id="opt-volume" type="range" min="0" max="1" step="0.05" value="0.75" />
+        </div>
+
+        <div class="controls-strip">
+          <span><b>SPACE / E</b> Kapıyı Kapat</span>
+          <span><b>F</b> Flaş</span>
+          <span><b>FARE</b> Etrafa Bak</span>
+        </div>
+      </div>
+
+      <!-- Guide Tab -->
+      <div id="panel-guide" class="tab-panel hidden">
+        <div class="guide-list">
+          <div class="guide-item">
+            <strong>İNSAN KOMŞULAR</strong>
+            <p>Korkmuş ve mantıklı konuşurlar. Asansöre binene kadar kapıyı açık tut.</p>
+          </div>
+          <div class="guide-item">
+            <strong>ZİYARETÇİ SORGUSU</strong>
+            <p>Bazıları kapıda durup konuşur. Sorular sor, çelişkileri yakala ve <b>İÇERİ AL</b> ya da <b>KAPAT</b> de.</p>
+          </div>
+          <div class="guide-item">
+            <strong>TAKLİTÇİLER (MIMIC)</strong>
+            <p>İnsan gibi yürür ama yakında dönüşürler. <b>Flaş (F)</b> tuttuğunda gözleri kırmızı parlar.</p>
+          </div>
+          <div class="guide-item">
+            <strong>UZUN GÖLGE &amp; SÜRÜNGEN</strong>
+            <p>Gölge ışık titredikçe yaklaşır; sürüngen yerden hızla gelir. Flaşla kontrol et!</p>
+          </div>
+          <div class="guide-item">
+            <strong>ASANSÖR ARIZASI</strong>
+            <p>İniş sırasında sigortalar atabilir. Süre bitmeden 3 şalteri indirerek gücü geri getir.</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="menu-right-badge">
+      <div class="live-cam-tag">CANLI YAYIN • KAT 50</div>
+      <div class="live-cam-hint">Blender 3D Kabin &amp; Prosedürel Korku Sesi</div>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="floor-pill">
+        <span class="label">KAT</span>
+        <span id="hud-floor" class="value">50</span>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-chip">
+          <span>KURTARILAN</span>
+          <span id="hud-saved" class="num">0</span>
+        </div>
+        <div class="stat-chip">
+          <span>DIŞARIDA KALAN</span>
+          <span id="hud-locked" class="num">0</span>
+        </div>
+        <div class="stat-chip">
+          <span>FLAŞ</span>
+          <div class="battery-bar"><div id="hud-battery" class="battery-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Elevator Repair Panel -->
+    <div id="repair-panel" class="hidden">
+      <div class="repair-header">
+        <span class="repair-alert">⚠ ASANSÖR ARIZASI • SİGORTA KUTUSU</span>
+        <span id="repair-left">3 Şalter Kaldı</span>
+      </div>
+      <div class="repair-timer-track"><div id="repair-timer-bar"></div></div>
+      <div class="repair-switches">
+        <button class="breaker-btn" data-idx="0" type="button">SİGORTA 1<br/><span>[AÇ]</span></button>
+        <button class="breaker-btn" data-idx="1" type="button">SİGORTA 2<br/><span>[AÇ]</span></button>
+        <button class="breaker-btn" data-idx="2" type="button">SİGORTA 3<br/><span>[AÇ]</span></button>
+      </div>
+    </div>
+
+    <!-- Visitor Interrogation Panel (No, I'm Not a Human style) -->
+    <div id="visitor-panel" class="hidden">
+      <div class="visitor-head">
+        <strong id="visitor-name">Ziyaretçi</strong>
+        <button id="btn-inspect-visitor" class="btn-inspect" type="button">YAKINDAN İNCELE</button>
+      </div>
+      <p id="visitor-speech" class="visitor-speech">...</p>
+      <p id="visitor-clue" class="visitor-clue hidden"></p>
+      <div id="visitor-questions" class="visitor-questions"></div>
+      <div class="visitor-decisions">
+        <button id="btn-admit-visitor" class="btn-admit" type="button">İÇERİ AL</button>
+        <button id="btn-reject-visitor" class="btn-reject" type="button">KAPIYI KAPAT</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="subtitle-box" class="hidden"></div>
+      <div class="action-row">
+        <button id="btn-close-door" type="button">KAPIYI KAPAT [SPACE]</button>
+        <button id="btn-flashlight" type="button">FLAŞ [F]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ending Screen -->
+  <div id="ending-screen" class="hidden">
+    <div class="ending-card">
+      <div id="ending-badge" class="ending-badge">SON</div>
+      <div id="ending-rank" class="ending-rank">DERECE: S</div>
+      <h2 id="ending-title" class="ending-title">...</h2>
+      <p id="ending-desc" class="ending-desc">...</p>
+
+      <div class="ending-stats">
+        <div class="ending-stat">
+          <span>Kurtarılan Komşu</span>
+          <strong id="end-saved">0</strong>
+        </div>
+        <div class="ending-stat">
+          <span>Dışarıda Kilitlenen</span>
+          <strong id="end-locked">0</strong>
+        </div>
+        <div class="ending-stat">
+          <span>Engellenen Yaratık</span>
+          <strong id="end-blocked">0</strong>
+        </div>
+        <div class="ending-stat">
+          <span>Ulaşılan Kat</span>
+          <strong id="end-floor">1</strong>
+        </div>
+      </div>
+
+      <div class="ending-actions">
+        <button id="btn-retry" class="btn-primary" type="button">TEKRAR OYNA</button>
+        <button id="btn-menu" class="btn-secondary" type="button">ANA MENÜ</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
