@@ -86,7 +86,6 @@ export class ElevatorScene {
   private wallNormalMaps!: Record<FloorTheme, THREE.CanvasTexture>;
   private floorTextures!: Record<FloorTheme, THREE.CanvasTexture>;
   private floorNormalMaps!: Record<FloorTheme, THREE.CanvasTexture>;
-  private dustPoints!: THREE.Points;
   private corridorThemeLightMultiplier = 3.2;
   private themeGroups: Record<FloorTheme, THREE.Group> = {
     apartment: new THREE.Group(),
@@ -141,7 +140,6 @@ export class ElevatorScene {
     this.buildLights();
     this.buildElevatorCab();
     this.buildCorridor();
-    this.buildDustParticles();
     this.buildApartmentIntro();
     this.buildMonsterHands();
     this.loadBlenderProps();
@@ -321,27 +319,6 @@ export class ElevatorScene {
     }
     this.playerX = Math.max(-0.62, Math.min(0.62, this.playerX + dx * dt * 1.45));
     this.playerZ = Math.max(-0.42, Math.min(0.68, this.playerZ + dz * dt * 1.45));
-  }
-
-  private buildDustParticles(): void {
-    const count = 180;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 2.6;
-      positions[i * 3 + 1] = 0.2 + Math.random() * 2.2;
-      positions[i * 3 + 2] = -14.0 + Math.random() * 14.8;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({
-      color: 0xffebd2,
-      size: 0.022,
-      transparent: true,
-      opacity: 0.38,
-      depthWrite: false,
-    });
-    this.dustPoints = new THREE.Points(geo, mat);
-    this.scene.add(this.dustPoints);
   }
 
   private buildApartmentIntro(): void {
@@ -561,26 +538,14 @@ export class ElevatorScene {
     this.playerZ = 0.48;
   }
 
-  /** Smoothly walks camera from 50th floor corridor into the elevator cab */
+  /** Smoothly closes the elevator doors from inside the cab after EAS broadcast */
   public setCinematicBoarding(t: number): void {
     const clamped = Math.max(0, Math.min(1, t));
-    if (clamped < 0.65) {
-      const k = clamped / 0.65;
-      this.playerX = 0;
-      this.playerZ = -2.8 + k * 3.28; // -2.8 -> +0.48
-      this.lookYaw = Math.PI; // Facing into the elevator (+Z)
-      this.targetYaw = Math.PI;
-      this.walkBob += 0.14;
-      this.setDoorOpenAmount(1.0);
-    } else {
-      const k = (clamped - 0.65) / 0.35;
-      this.playerX = 0;
-      this.playerZ = 0.48;
-      // Turn around inside cab to face the doors (-Z) as they close
-      this.lookYaw = Math.PI * (1 - k);
-      this.targetYaw = this.lookYaw;
-      this.setDoorOpenAmount(1 - k);
-    }
+    this.playerX = 0;
+    this.playerZ = 0.48;
+    this.lookYaw = 0;
+    this.targetYaw = 0;
+    this.setDoorOpenAmount(1 - clamped);
   }
 
   public focusRepairBox(): void {
@@ -782,7 +747,6 @@ export class ElevatorScene {
     const concreteTex = createConcreteWallTexture();
     const tileTex = createTileFloorTexture();
     const woodFloorTex = createWoodFloorTexture();
-    const wetRoughMap = createWetPuddleRoughnessMap();
 
     this.wallTextures = {
       apartment: wallTex,
@@ -825,9 +789,8 @@ export class ElevatorScene {
       map: woodFloorTex,
       normalMap: this.floorNormalMaps.apartment,
       normalScale: new THREE.Vector2(0.8, 0.8),
-      roughnessMap: wetRoughMap,
-      roughness: 0.85,
-      metalness: 0.18,
+      roughness: 0.42,
+      metalness: 0.16,
     });
     const wallMat = this.corridorWallMat;
     const floorMat = this.corridorFloorMat;
@@ -1222,17 +1185,6 @@ export class ElevatorScene {
     const corrFlicker = Math.random() < flickerIntensity ? 0.18 + Math.random() * 0.45 : 1.0;
     this.corridorLight.intensity = baseCorridorLight * this.corridorThemeLightMultiplier * corrFlicker;
     this.corridorBulbMat.emissiveIntensity = 1.6 * corrFlicker;
-
-    // Drift floating atmospheric dust motes
-    if (this.dustPoints) {
-      const posAttr = this.dustPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < posAttr.count; i++) {
-        let y = posAttr.getY(i) + dt * 0.08;
-        if (y > 2.45) y = 0.2;
-        posAttr.setY(i, y);
-      }
-      posAttr.needsUpdate = true;
-    }
 
     // Severed monster hand falling onto cab floor
     if (this.severedHand.visible && this.severedHand.position.y > 0.04) {

@@ -806,11 +806,11 @@ export class ElevatorGame {
     }
 
     if (this.phase === 'cinematic') {
-      if (this.phaseTimer < 4.5) {
+      if (this.phaseTimer < 4.2) {
         this.ui.onCinematicChange(true, 'broadcast');
-      } else if (this.phaseTimer < 7.8) {
+      } else if (this.phaseTimer < 5.6) {
         this.ui.onCinematicChange(true, 'boarding');
-        this.scene.setCinematicBoarding((this.phaseTimer - 4.5) / 3.3);
+        this.scene.setCinematicBoarding((this.phaseTimer - 4.2) / 1.4);
       } else {
         this.skipCinematic();
       }
