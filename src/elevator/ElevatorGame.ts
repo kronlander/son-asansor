@@ -129,6 +129,7 @@ export class ElevatorGame {
 
   private bindInputs(): void {
     window.addEventListener('mousemove', (e) => {
+      if (this.phase === 'cinematic') return;
       const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
       this.scene.setMouseLook(nx, ny);
@@ -800,10 +801,10 @@ export class ElevatorGame {
     }
 
     if (this.phase === 'cinematic') {
-      const totalDur = 7.8;
+      const totalDur = 13.5;
       if (this.phaseTimer < totalDur) {
         const picked = this.scene.setCinematicApartmentRun(this.phaseTimer / totalDur);
-        if (picked && this.phaseTimer < 4.5) {
+        if (picked && this.phaseTimer < 7.8) {
           this.sound.playSwitchClick();
         }
       } else {

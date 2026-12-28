@@ -357,13 +357,36 @@ export class ElevatorScene {
     tctx.fillText('TÜFEĞİNİ AL VE 50. KAT', 256, 152);
     tctx.fillText('ASANSÖRÜNE KOŞ!', 256, 184);
 
+    // Glowing 3D TV Screen centered on tv_unit.glb at (-4.95, y, -6.5)
     const tvScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.15, 0.62),
+      new THREE.PlaneGeometry(1.12, 0.62),
       new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(tvCanvas) })
     );
-    tvScreen.position.set(-5.12, 1.35, -6.5);
+    tvScreen.position.set(-4.88, 1.28, -6.5);
     tvScreen.rotation.y = Math.PI / 2;
     this.apartmentIntroGroup.add(tvScreen);
+
+    // Furnish the 50th-floor apartment using our existing Blender GLB assets!
+    const addAptProp = (url: string, pos: [number, number, number], rotY: number, scale: number) => {
+      this.gltfLoader.load(
+        url,
+        (gltf) => {
+          const obj = gltf.scene;
+          obj.position.set(...pos);
+          obj.rotation.y = rotY;
+          obj.scale.setScalar(scale);
+          this.apartmentIntroGroup.add(obj);
+        },
+        undefined,
+        () => {}
+      );
+    };
+    addAptProp('/models/tv_unit.glb', [-4.95, 0.0, -6.5], Math.PI / 2, 1.0);
+    addAptProp('/models/sofa.glb', [-2.2, 0.0, -6.8], -Math.PI / 2, 0.95);
+    addAptProp('/models/bookshelf.glb', [-4.8, 0.0, -8.1], 0, 0.95);
+    addAptProp('/models/window_curtain.glb', [-3.4, 0.6, -8.4], 0, 1.0);
+    addAptProp('/models/wall_frame.glb', [-4.95, 1.65, -5.2], Math.PI / 2, 1.0);
+    addAptProp('/models/ceiling_lamp.glb', [-3.3, 2.55, -6.5], 0, 1.1);
 
     // Pickup Shotgun on table inside apartment
     const steelMat = new THREE.MeshStandardMaterial({ color: 0x262930, metalness: 0.85, roughness: 0.3 });
@@ -436,54 +459,60 @@ export class ElevatorScene {
     const c = Math.max(0, Math.min(1, t));
     let pickedUpGun = false;
 
-    if (c < 0.38) {
-      // Looking at the glowing EAS TV inside apartment
-      this.playerX = -3.4;
+    if (c < 0.40) {
+      // Looking cleanly at the centered EAS TV & furnished apartment
+      this.playerX = -2.75;
       this.playerZ = -6.5;
-      this.lookYaw = Math.PI / 2; // Looking at -X (TV wall)
+      this.lookYaw = Math.PI / 2;
       this.targetYaw = Math.PI / 2;
-      this.lookPitch = -0.05;
-      this.targetPitch = -0.05;
+      this.lookPitch = -0.06;
+      this.targetPitch = -0.06;
       this.setDoorOpenAmount(1.0);
-    } else if (c < 0.54) {
-      // Turn & walk to table to grab the shotgun
-      const k = (c - 0.38) / 0.16;
-      this.playerX = -3.4 + k * 0.3;
-      this.playerZ = -6.5 + k * 1.1;
+    } else if (c < 0.58) {
+      // Walk over to the table to grab the shotgun
+      const k = (c - 0.40) / 0.18;
+      this.playerX = -2.75 - k * 0.35;
+      this.playerZ = -6.5 + k * 1.15;
       this.lookYaw = Math.PI / 2 - k * (Math.PI * 0.65);
       this.targetYaw = this.lookYaw;
-      this.walkBob += 0.16;
-      if (k > 0.75) {
+      this.lookPitch = -0.14;
+      this.targetPitch = -0.14;
+      this.walkBob += 0.11;
+      if (k > 0.72) {
         this.tableGunMesh.visible = false;
         pickedUpGun = true;
       }
-    } else if (c < 0.84) {
-      // Run out of apartment into corridor and straight into elevator cab!
+    } else if (c < 0.86) {
+      // Run out of apartment into corridor and board the 50th floor elevator
       pickedUpGun = true;
       this.tableGunMesh.visible = false;
-      const k = (c - 0.54) / 0.30;
-      if (k < 0.45) {
-        const sub = k / 0.45;
-        this.playerX = -3.1 + sub * 3.1; // Exit apartment to corridor center x=0
-        this.playerZ = -5.4 + sub * 0.4;
-        this.lookYaw = -Math.PI / 2; // Facing +X toward corridor
+      this.lookPitch = -0.03;
+      this.targetPitch = -0.03;
+      const k = (c - 0.58) / 0.28;
+      if (k < 0.42) {
+        const sub = k / 0.42;
+        this.playerX = -3.1 + sub * 3.1;
+        this.playerZ = -5.35 + sub * 0.35;
+        this.lookYaw = -Math.PI / 2;
       } else {
-        const sub = (k - 0.45) / 0.55;
+        const sub = (k - 0.42) / 0.58;
         this.playerX = 0;
-        this.playerZ = -5.0 + sub * 5.48; // Sprint into elevator cab z=0.48
-        this.lookYaw = Math.PI; // Facing +Z into elevator
+        this.playerZ = -5.0 + sub * 5.48;
+        this.lookYaw = Math.PI;
       }
       this.targetYaw = this.lookYaw;
-      this.walkBob += 0.25;
+      this.walkBob += 0.16;
       this.setDoorOpenAmount(1.0);
     } else {
-      // Turn around inside cab as doors slam shut
+      // Turn around inside cab as doors close
       pickedUpGun = true;
-      const k = (c - 0.84) / 0.16;
+      const k = (c - 0.86) / 0.14;
       this.playerX = 0;
       this.playerZ = 0.48;
       this.lookYaw = Math.PI * (1 - k);
       this.targetYaw = this.lookYaw;
+      this.lookPitch = 0;
+      this.targetPitch = 0;
       this.setDoorOpenAmount(1 - k);
     }
     return pickedUpGun;
