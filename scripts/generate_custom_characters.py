@@ -162,21 +162,22 @@ def add_box(name, size, loc, mat, parent=None, rot=(0, 0, 0), bevel=0.008):
 
 def build_clean_head(head_pivot, m_skin, m_hair, m_white, m_pupil, m_lip, hair_style="short"):
     # Continuous neck from z=0.11 down to -0.04 into torso
-    create_tapered_limb("Neck", 0.050, 0.058, 0.14, m_skin, parent=head_pivot, loc=(0, 0, 0.10), subsurf=1)
+    create_tapered_limb("Neck", 0.046, 0.054, 0.14, m_skin, parent=head_pivot, loc=(0, 0, 0.10), subsurf=1)
     # Cranium + smooth jaw
-    add_sphere("Skull", 0.106, (0, 0.008, 0.178), (0.85, 0.96, 1.04), m_skin, parent=head_pivot, subsurf=2)
-    add_sphere("Jaw", 0.068, (0, -0.022, 0.125), (0.80, 0.92, 0.88), m_skin, parent=head_pivot, subsurf=1)
-    # Smooth sculpted nose bridge
-    add_sphere("Nose", 0.018, (0, -0.098, 0.168), (0.65, 1.05, 1.35), m_skin, parent=head_pivot, subsurf=1)
+    add_sphere("Skull", 0.102, (0, 0.008, 0.178), (0.84, 0.96, 1.05), m_skin, parent=head_pivot, subsurf=2)
+    add_sphere("Jaw", 0.064, (0, -0.024, 0.125), (0.78, 0.90, 0.88), m_skin, parent=head_pivot, subsurf=1)
+    # Brow ridge + subtle nose
+    add_box("Brow", (0.095, 0.025, 0.016), (0, -0.082, 0.200), m_hair, parent=head_pivot, bevel=0.004)
+    add_sphere("Nose", 0.014, (0, -0.094, 0.165), (0.6, 0.95, 1.25), m_skin, parent=head_pivot, subsurf=1)
     # Ears
-    add_sphere("EarL", 0.022, (-0.090, 0.01, 0.172), (0.35, 0.65, 1.05), m_skin, parent=head_pivot, subsurf=0)
-    add_sphere("EarR", 0.022, (0.090, 0.01, 0.172), (0.35, 0.65, 1.05), m_skin, parent=head_pivot, subsurf=0)
-    # Eyes
+    add_sphere("EarL", 0.020, (-0.086, 0.01, 0.172), (0.35, 0.65, 1.05), m_skin, parent=head_pivot, subsurf=0)
+    add_sphere("EarR", 0.020, (0.086, 0.01, 0.172), (0.35, 0.65, 1.05), m_skin, parent=head_pivot, subsurf=0)
+    # Deep-set realistic eyes (recessed slightly into face, smaller sclera)
     for sx in (-1, 1):
-        add_sphere(f"Sclera_{sx}", 0.015, (sx * 0.034, -0.090, 0.186), (1.0, 0.55, 0.85), m_white, parent=head_pivot, subsurf=0)
-        add_sphere(f"Pupil_{sx}", 0.008, (sx * 0.034, -0.098, 0.186), (1.0, 0.4, 1.0), m_pupil, parent=head_pivot, subsurf=0)
+        add_sphere(f"Sclera_{sx}", 0.011, (sx * 0.032, -0.086, 0.184), (1.0, 0.45, 0.72), m_white, parent=head_pivot, subsurf=0)
+        add_sphere(f"Pupil_{sx}", 0.006, (sx * 0.032, -0.091, 0.184), (1.0, 0.4, 1.0), m_pupil, parent=head_pivot, subsurf=0)
     # Mouth
-    add_sphere("Mouth", 0.024, (0, -0.088, 0.130), (1.15, 0.35, 0.32), m_lip, parent=head_pivot, subsurf=0)
+    add_sphere("Mouth", 0.020, (0, -0.085, 0.132), (1.1, 0.3, 0.28), m_lip, parent=head_pivot, subsurf=0)
 
     # Smooth organic hair (no boxy side flaps)
     if hair_style == "short":

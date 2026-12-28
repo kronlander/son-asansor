@@ -109,13 +109,13 @@ export class ElevatorScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 0.95;
     container.appendChild(this.renderer.domElement);
 
-    // Realistic PBR environment reflections on brushed steel, glass, and skin
+    // Subtle PBR environment reflections without washing out dark horror shadows
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentIntensity = 0.18;
     pmrem.dispose();
 
     this.buildLights();
@@ -167,13 +167,20 @@ export class ElevatorScene {
   }
 
   private buildLights(): void {
-    const hemi = new THREE.HemisphereLight(0xdce6f5, 0x2f2a24, 0.95);
+    const hemi = new THREE.HemisphereLight(0x9fb0cc, 0x101216, 0.26);
     this.scene.add(hemi);
 
-    this.cabLight = new THREE.PointLight(0xffdfb0, 2.8, 7, 1.4);
+    this.cabLight = new THREE.PointLight(0xffdfb0, 2.2, 5.5, 1.7);
     this.cabLight.position.set(0, 2.25, 0.05);
     this.cabLight.castShadow = true;
     this.cabGroup.add(this.cabLight);
+
+    // Dramatic doorway spill light casting elevator light into the dark hallway
+    const doorSpill = new THREE.SpotLight(0xffe8c8, 3.2, 11, Math.PI / 4.2, 0.65, 1.5);
+    doorSpill.position.set(0, 2.15, -0.35);
+    doorSpill.target.position.set(0, 0.5, -5.5);
+    this.cabGroup.add(doorSpill);
+    this.cabGroup.add(doorSpill.target);
 
     this.emergencyLight = new THREE.PointLight(0xff1a1a, 0, 4.5, 1.6);
     this.emergencyLight.position.set(0, 2.32, -0.55);
@@ -183,14 +190,14 @@ export class ElevatorScene {
     this.repairLight.position.set(-0.78, 1.35, -0.35);
     this.cabGroup.add(this.repairLight);
 
-    this.corridorLight = new THREE.PointLight(0xffd6a5, 3.8, 20, 1.2);
+    this.corridorLight = new THREE.PointLight(0xffcfa0, 1.35, 14, 1.6);
     this.corridorLight.position.set(0, 2.45, -3.5);
     this.corridorLight.castShadow = true;
     this.corridorLight.shadow.mapSize.set(1024, 1024);
     this.corridorLight.shadow.bias = -0.0005;
     this.corridorGroup.add(this.corridorLight);
 
-    this.corridorFarLight = new THREE.PointLight(0xffaa66, 2.4, 18, 1.3);
+    this.corridorFarLight = new THREE.PointLight(0x883322, 0.55, 12, 1.8);
     this.corridorFarLight.position.set(0, 2.3, -9.5);
     this.corridorGroup.add(this.corridorFarLight);
 
