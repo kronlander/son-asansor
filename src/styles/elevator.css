@@ -604,6 +604,41 @@ body {
   cursor: pointer;
 }
 
+/* Struggle Panel (Door Grab / Ceiling Breach) */
+#struggle-panel {
+  align-self: center;
+  width: min(440px, 92vw);
+  background: rgba(24, 8, 8, 0.92);
+  border: 1px solid rgba(255, 65, 45, 0.65);
+  border-radius: 12px;
+  padding: 14px 18px;
+  box-shadow: 0 0 36px rgba(255, 40, 30, 0.4);
+  text-align: center;
+}
+
+.struggle-label {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #ff6b5b;
+  margin-bottom: 10px;
+}
+
+.struggle-track {
+  width: 100%;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+#struggle-bar {
+  height: 100%;
+  width: 40%;
+  background: linear-gradient(90deg, #ff3b28, #ffd166, #38d387);
+  transition: width 0.06s linear;
+}
+
 .hud-bottom {
   display: flex;
   flex-direction: column;

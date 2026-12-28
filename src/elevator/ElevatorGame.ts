@@ -43,6 +43,7 @@ export interface GameUICallbacks {
   onDangerLevel: (level: number) => void;
   onVisitorChange: (profile: VisitorProfile | null) => void;
   onRepairStateChange: (active: boolean, switchesLeft: number, timeLeftPct: number) => void;
+  onStruggleChange: (active: boolean, label: string, progressPct: number) => void;
   onEnding: (ending: EndingKind, stats: GameStats) => void;
 }
 
@@ -81,10 +82,12 @@ export class ElevatorGame {
   private battery = 100;
 
   private breakdownFloors: number[] = [];
+  private ceilingBreachFloors: number[] = [];
   private repairSwitches = [false, false, false];
   private repairTimer = 0;
   private readonly repairMaxTime = 11;
   private visitorArrived = false;
+  private struggleProgress = 0;
 
   private animFrameId = 0;
   private lastTime = performance.now();
@@ -154,8 +157,14 @@ export class ElevatorGame {
     this.stops = this.generateStops(cfg.totalStops);
     this.nextStopIndex = 0;
     this.currentEncounter = null;
-    this.breakdownFloors = [36, 21, 9];
+    this.breakdownFloors = [
+      33 + Math.floor(Math.random() * 5),
+      18 + Math.floor(Math.random() * 5),
+      7 + Math.floor(Math.random() * 3),
+    ];
+    this.ceilingBreachFloors = [25 + Math.floor(Math.random() * 6)];
     this.scene.setBreakdownState(false);
+    this.scene.setCeilingBreachAmount(0);
     this.phase = 'descending';
     this.phaseTimer = 0;
 
@@ -165,6 +174,7 @@ export class ElevatorGame {
     this.ui.onBatteryChange(100, false);
     this.ui.onVisitorChange(null);
     this.ui.onRepairStateChange(false, 0, 100);
+    this.ui.onStruggleChange(false, '', 0);
     this.ui.onSubtitle('50. kattan iniş başladı. İnsanları içeri al, yaratıklara kapıyı kapat.', false);
     this.ui.onDoorStateChange(false, false);
     this.ui.onDangerLevel(0);
@@ -177,10 +187,12 @@ export class ElevatorGame {
     this.scene.setDoorOpenAmount(0);
     this.scene.setFlashlight(false);
     this.scene.setBreakdownState(false);
+    this.scene.setCeilingBreachAmount(0);
     this.flashlightOn = false;
     this.phase = 'menu';
     this.ui.onVisitorChange(null);
     this.ui.onRepairStateChange(false, 0, 100);
+    this.ui.onStruggleChange(false, '', 0);
     this.ui.onDangerLevel(0);
     this.ui.onSubtitle(null);
   }
@@ -195,6 +207,12 @@ export class ElevatorGame {
   }
 
   public triggerCloseDoor(): void {
+    if (this.phase === 'door_grab' || this.phase === 'ceiling_breach') {
+      this.struggleProgress = Math.min(100, this.struggleProgress + 16);
+      this.sound.playDoorBang();
+      this.scene.addShake(0.05);
+      return;
+    }
     if (this.phase !== 'door_open') return;
     this.ui.onVisitorChange(null);
     this.phase = 'door_closing';
@@ -259,15 +277,16 @@ export class ElevatorGame {
         kinds.push('chase'); // Climax near ground floor
       } else {
         const r = Math.random();
-        if (r < 0.22) kinds.push('human');
-        else if (r < 0.40) kinds.push('visitor');
-        else if (r < 0.56) kinds.push('mimic');
-        else if (r < 0.68) kinds.push('decoy');
-        else if (r < 0.79) kinds.push('stalker');
-        else if (r < 0.88) kinds.push('crawler');
-        else if (r < 0.94) kinds.push('blackout');
-        else if (r < 0.98) kinds.push('chase');
-        else kinds.push('empty');
+        if (r < 0.20) kinds.push('human');
+        else if (r < 0.36) kinds.push('visitor');
+        else if (r < 0.50) kinds.push('mimic');
+        else if (r < 0.60) kinds.push('decoy');
+        else if (r < 0.70) kinds.push('jammer');
+        else if (r < 0.79) kinds.push('side_ambush');
+        else if (r < 0.87) kinds.push('stalker');
+        else if (r < 0.93) kinds.push('crawler');
+        else if (r < 0.97) kinds.push('blackout');
+        else kinds.push('chase');
       }
     }
 
@@ -278,7 +297,8 @@ export class ElevatorGame {
       let visitorProfile: VisitorProfile | undefined;
 
       if (kind === 'human') dialogue = HUMAN_LINES[Math.floor(Math.random() * HUMAN_LINES.length)];
-      else if (kind === 'mimic' || kind === 'decoy') dialogue = MIMIC_LINES[Math.floor(Math.random() * MIMIC_LINES.length)];
+      else if (kind === 'mimic' || kind === 'decoy' || kind === 'jammer') dialogue = MIMIC_LINES[Math.floor(Math.random() * MIMIC_LINES.length)];
+      else if (kind === 'side_ambush') dialogue = 'Yan dairenin kapısı açıldı...';
       else if (kind === 'chase') dialogue = CHASE_LINES[Math.floor(Math.random() * CHASE_LINES.length)];
       else if (kind === 'visitor') {
         visitorProfile = pickRandomVisitor();
@@ -335,10 +355,15 @@ export class ElevatorGame {
       this.primaryRig = createEntityRig(plan.visitorProfile?.isHuman ? 'human' : 'mimic');
       this.primaryRig.group.position.set(0, 0, -8.5);
       this.scene.scene.add(this.primaryRig.group);
-    } else if (plan.kind === 'mimic' || plan.kind === 'decoy') {
+    } else if (plan.kind === 'mimic' || plan.kind === 'decoy' || plan.kind === 'jammer') {
       this.primaryRig = createEntityRig('mimic');
       this.primaryRig.group.position.set(0, 0, -12.5);
       this.mimicTransformZ = plan.kind === 'decoy' ? -3.6 : -5.0 - Math.random() * 2.5;
+      this.scene.scene.add(this.primaryRig.group);
+    } else if (plan.kind === 'side_ambush') {
+      this.primaryRig = createEntityRig('mimic');
+      this.primaryRig.group.position.set(-1.25, 0, -5.4);
+      this.mimicTransformZ = -4.2;
       this.scene.scene.add(this.primaryRig.group);
     } else if (plan.kind === 'blackout') {
       const threat = plan.blackoutThreat || 'crawler';
@@ -445,6 +470,22 @@ export class ElevatorGame {
         return;
       }
 
+      // Trigger ceiling breach event
+      if (this.ceilingBreachFloors.length > 0 && intFloor <= this.ceilingBreachFloors[0]) {
+        this.ceilingBreachFloors.shift();
+        this.phase = 'ceiling_breach';
+        this.phaseTimer = 0;
+        this.struggleProgress = 42;
+        this.sound.setAmbienceMoving(false);
+        this.sound.playSpark();
+        this.sound.playMonsterSting();
+        this.scene.addShake(0.14);
+        this.ui.onDoorStateChange(true, false);
+        this.ui.onStruggleChange(true, 'TAVANI DELİYOR! HIZLA SPACE BAS!', 42);
+        this.ui.onSubtitle('TAVANDAN BİR ŞEY İNİYOR! KİLİTLEMEK İÇİN SPACE\'E ABAN!', true);
+        return;
+      }
+
       // Check if we reached next scheduled stop
       const nextStop = this.stops[this.nextStopIndex];
       if (nextStop && this.exactFloor <= nextStop.floor) {
@@ -498,6 +539,57 @@ export class ElevatorGame {
       if (openAmt <= 0) {
         this.scene.setCloseButtonPressed(false);
         this.resolveDoorClosed();
+      }
+      return;
+    }
+
+    if (this.phase === 'door_grab') {
+      this.struggleProgress -= 17 * dt;
+      this.scene.setDoorOpenAmount(0.36 - (this.struggleProgress / 100) * 0.28);
+      this.ui.onStruggleChange(true, 'KAPIYI TUTUYOR! KIRMAK İÇİN SPACE BAS!', Math.max(0, this.struggleProgress));
+      this.ui.onDangerLevel(0.85);
+      if (this.primaryRig) {
+        this.primaryRig.group.position.z = -1.25;
+        animateEntityRig(this.primaryRig, this.totalTime, 5.0, dt);
+      }
+
+      if (this.struggleProgress >= 100) {
+        this.ui.onStruggleChange(false, '', 0);
+        this.scene.setDoorOpenAmount(0);
+        this.scene.setCloseButtonPressed(false);
+        this.resolveDoorClosed();
+      } else if (this.struggleProgress <= 0) {
+        this.ui.onStruggleChange(false, '', 0);
+        if (this.primaryRig) this.triggerJumpscare(this.primaryRig);
+      }
+      return;
+    }
+
+    if (this.phase === 'ceiling_breach') {
+      this.struggleProgress -= 16 * dt;
+      const breachAmt = Math.max(0.1, 1 - this.struggleProgress / 100);
+      this.scene.setCeilingBreachAmount(breachAmt);
+      this.ui.onStruggleChange(true, 'TAVANI DELİYOR! KİLİTLEMEK İÇİN SPACE BAS!', Math.max(0, this.struggleProgress));
+      this.ui.onDangerLevel(breachAmt);
+
+      if (this.struggleProgress >= 100) {
+        this.ui.onStruggleChange(false, '', 0);
+        this.scene.setCeilingBreachAmount(0);
+        this.sound.playDoorSlam();
+        this.sound.setAmbienceMoving(true);
+        this.ui.onDoorStateChange(false, false);
+        this.ui.onDangerLevel(0);
+        this.ui.onSubtitle('Tavan kapağı kilitlendi! İniş devam ediyor.', false);
+        this.phase = 'descending';
+        this.phaseTimer = 0;
+      } else if (this.struggleProgress <= 0) {
+        this.ui.onStruggleChange(false, '', 0);
+        this.scene.setCeilingBreachAmount(0);
+        const rig = createEntityRig('mimic');
+        transformMimic(rig);
+        this.scene.scene.add(rig.group);
+        this.primaryRig = rig;
+        this.triggerJumpscare(rig);
       }
       return;
     }
@@ -558,7 +650,7 @@ export class ElevatorGame {
       const effectiveKind =
         enc.kind === 'blackout'
           ? enc.blackoutThreat || 'crawler'
-          : enc.kind === 'decoy'
+          : enc.kind === 'decoy' || enc.kind === 'jammer' || enc.kind === 'side_ambush'
           ? 'mimic'
           : enc.kind;
 
@@ -606,8 +698,24 @@ export class ElevatorGame {
         }
         speed = rig.transformed ? cfg.mimicSprintSpeed : cfg.mimicWalkSpeed;
         rig.group.position.z += speed * dt;
+        // Side-door ambush steps smoothly toward center x=0
+        if (Math.abs(rig.group.position.x) > 0.02) {
+          rig.group.position.x *= Math.pow(0.08, dt);
+        }
         animateEntityRig(rig, this.totalTime, speed, dt);
         this.tickFootstep(dt, rig.transformed ? 0.22 : 0.45, rig.transformed);
+
+        if (rig.group.position.z >= -1.25 && !doorPassable && enc.kind === 'jammer' && this.phase === 'door_closing') {
+          // Monster grabs the closing doors!
+          this.phase = 'door_grab';
+          this.struggleProgress = 42;
+          this.sound.playMonsterSting();
+          this.scene.addShake(0.12);
+          this.ui.onDoorStateChange(true, true);
+          this.ui.onStruggleChange(true, 'KAPIYI TUTUYOR! KIRMAK İÇİN SPACE BAS!', 42);
+          this.ui.onSubtitle('KAPIYI TUTTU! KURTULMAK İÇİN SPACE\'E ABAN!', true);
+          return;
+        }
 
         if (rig.group.position.z >= -1.12) {
           if (doorPassable) {
@@ -758,6 +866,8 @@ export class ElevatorGame {
       } else if (
         enc.kind === 'mimic' ||
         enc.kind === 'decoy' ||
+        enc.kind === 'jammer' ||
+        enc.kind === 'side_ambush' ||
         enc.kind === 'stalker' ||
         enc.kind === 'crawler' ||
         enc.kind === 'chase' ||

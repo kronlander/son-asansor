@@ -27,13 +27,15 @@ const RESIDENT_MODELS = [
   '/models/resident_office.glb',
   '/models/resident_hoodie.glb',
   '/models/resident_coat.glb',
+  '/models/resident_sweater.glb',
+  '/models/resident_jacket.glb',
 ];
 
 const ALL_MODELS = [
   ...RESIDENT_MODELS,
   '/models/monster_mimic_form.glb',
   '/models/monster_tall.glb',
-  '/models/horror_crawler.glb',
+  '/models/monster_crawler.glb',
 ];
 
 function preloadModels(): void {
@@ -106,9 +108,9 @@ export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler')
     url = '/models/monster_tall.glb';
     scale = 1.05;
   } else if (kind === 'crawler') {
-    url = '/models/horror_crawler.glb';
-    rotY = Math.PI;
-    scale = 1.45;
+    url = '/models/monster_crawler.glb';
+    rotY = 0;
+    scale = 1.25;
   }
 
   const primaryRoot = cloneModel(url, rotY, scale);

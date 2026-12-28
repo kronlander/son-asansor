@@ -66,6 +66,8 @@ export type GamePhase =
   | 'arriving'
   | 'door_open'
   | 'door_closing'
+  | 'door_grab'
+  | 'ceiling_breach'
   | 'repair'
   | 'jumpscare'
   | 'ending';
@@ -77,6 +79,8 @@ export type EncounterKind =
   | 'visitor'
   | 'stalker'
   | 'crawler'
+  | 'jammer'
+  | 'side_ambush'
   | 'chase'
   | 'blackout'
   | 'empty';

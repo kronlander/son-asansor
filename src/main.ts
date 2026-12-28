@@ -20,6 +20,10 @@ const repairLeft = document.getElementById('repair-left')!;
 const repairTimerBar = document.getElementById('repair-timer-bar')!;
 const breakerBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.breaker-btn'));
 
+const strugglePanel = document.getElementById('struggle-panel')!;
+const struggleLabel = document.getElementById('struggle-label')!;
+const struggleBar = document.getElementById('struggle-bar')!;
+
 const visitorPanel = document.getElementById('visitor-panel')!;
 const visitorName = document.getElementById('visitor-name')!;
 const visitorSpeech = document.getElementById('visitor-speech')!;
@@ -119,6 +123,15 @@ const game = new ElevatorGame(container, {
     repairPanel.classList.remove('hidden');
     repairLeft.textContent = `${switchesLeft} Şalter Kaldı`;
     repairTimerBar.style.width = `${Math.max(0, Math.min(100, timeLeftPct))}%`;
+  },
+  onStruggleChange: (active, label, progressPct) => {
+    if (!active) {
+      strugglePanel.classList.add('hidden');
+      return;
+    }
+    strugglePanel.classList.remove('hidden');
+    struggleLabel.textContent = label;
+    struggleBar.style.width = `${Math.max(0, Math.min(100, progressPct))}%`;
   },
   onEnding: (ending: EndingKind, stats: GameStats) => {
     hud.classList.add('hidden');

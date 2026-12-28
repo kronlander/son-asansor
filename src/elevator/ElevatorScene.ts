@@ -53,6 +53,8 @@ export class ElevatorScene {
   private repairLight!: THREE.PointLight;
   private isBrokenDown = false;
   private menuCamPhase = 0;
+  private ceilingVentGrate!: THREE.Mesh;
+  private ceilingBreachGroup = new THREE.Group();
 
   private corridorSignCanvas!: HTMLCanvasElement;
   private corridorSignCtx!: CanvasRenderingContext2D;
@@ -224,6 +226,25 @@ export class ElevatorScene {
     const ceiling = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 2.1), trimMat);
     ceiling.position.set(0, 2.45, 0.05);
     this.cabGroup.add(ceiling);
+
+    // Ceiling Emergency Vent Grate & Breach Intruder
+    this.ceilingVentGrate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.68, 0.04, 0.54),
+      new THREE.MeshStandardMaterial({ color: 0x15181d, metalness: 0.8, roughness: 0.35 })
+    );
+    this.ceilingVentGrate.position.set(0, 2.39, -0.35);
+    this.cabGroup.add(this.ceilingVentGrate);
+
+    this.gltfLoader.load('/models/monster_mimic_form.glb', (gltf) => {
+      const m = gltf.scene;
+      // Flip upside-down hanging from ceiling vent
+      m.rotation.x = Math.PI * 0.88;
+      m.position.set(0, 2.05, -0.35);
+      this.ceilingBreachGroup.add(m);
+    });
+    this.ceilingBreachGroup.position.y = 1.4; // Hidden above ceiling initially
+    this.ceilingBreachGroup.visible = false;
+    this.cabGroup.add(this.ceilingBreachGroup);
 
     // Overhead fluorescent tube
     this.cabTubeMat = new THREE.MeshStandardMaterial({
@@ -651,6 +672,19 @@ export class ElevatorScene {
     if (!broken) {
       this.repairLight.intensity = 0;
     }
+  }
+
+  public setCeilingBreachAmount(amount: number): void {
+    if (amount <= 0.01) {
+      this.ceilingBreachGroup.visible = false;
+      this.ceilingVentGrate.rotation.z = 0;
+      this.ceilingVentGrate.position.y = 2.39;
+      return;
+    }
+    this.ceilingBreachGroup.visible = true;
+    this.ceilingBreachGroup.position.y = 1.25 - amount * 1.25;
+    this.ceilingVentGrate.rotation.z = amount * 0.55;
+    this.ceilingVentGrate.position.y = 2.39 - amount * 0.15;
   }
 
   public setDangerEmergency(level: number, time: number): void {
