@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { FilmPass } from 'three/examples/jsm/postprocessing/FilmPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -12,8 +13,10 @@ import {
   createConcreteWallTexture,
   createExitSignTexture,
   createHazardWallTexture,
+  createNormalMapFromTexture,
   createTileFloorTexture,
   createWallpaperTexture,
+  createWetPuddleRoughnessMap,
   createWoodFloorTexture,
   createWoodPanelTexture,
 } from './TextureFactory';
@@ -80,7 +83,10 @@ export class ElevatorScene {
   private corridorWallMat!: THREE.MeshStandardMaterial;
   private corridorFloorMat!: THREE.MeshStandardMaterial;
   private wallTextures!: Record<FloorTheme, THREE.CanvasTexture>;
+  private wallNormalMaps!: Record<FloorTheme, THREE.CanvasTexture>;
   private floorTextures!: Record<FloorTheme, THREE.CanvasTexture>;
+  private floorNormalMaps!: Record<FloorTheme, THREE.CanvasTexture>;
+  private dustPoints!: THREE.Points;
   private corridorThemeLightMultiplier = 3.2;
   private themeGroups: Record<FloorTheme, THREE.Group> = {
     apartment: new THREE.Group(),
@@ -135,15 +141,25 @@ export class ElevatorScene {
     this.buildLights();
     this.buildElevatorCab();
     this.buildCorridor();
+    this.buildDustParticles();
     this.buildApartmentIntro();
     this.buildMonsterHands();
     this.loadBlenderProps();
     this.scene.add(this.passengerGroup);
 
+    const w = container.clientWidth;
+    const h = Math.max(1, container.clientHeight);
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+    // PDF Step 7: GTAO Ambient Occlusion for realistic contact shadows in corners & crevices
+    const gtaoPass = new GTAOPass(this.scene, this.camera, w, h);
+    gtaoPass.output = GTAOPass.OUTPUT.Default;
+    gtaoPass.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.5, thickness: 1.0, scale: 1.0, samples: 8 });
+    this.composer.addPass(gtaoPass);
+
     const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(container.clientWidth, Math.max(1, container.clientHeight)),
+      new THREE.Vector2(w, h),
       0.26,
       0.25,
       0.78
@@ -221,8 +237,9 @@ export class ElevatorScene {
     this.corridorLight = new THREE.PointLight(0xffcfa0, 1.35, 14, 1.6);
     this.corridorLight.position.set(0, 2.45, -3.5);
     this.corridorLight.castShadow = true;
-    this.corridorLight.shadow.mapSize.set(1024, 1024);
-    this.corridorLight.shadow.bias = -0.0005;
+    this.corridorLight.shadow.mapSize.set(2048, 2048);
+    this.corridorLight.shadow.radius = 2.5;
+    this.corridorLight.shadow.bias = -0.0004;
     this.corridorGroup.add(this.corridorLight);
 
     this.corridorFarLight = new THREE.PointLight(0x883322, 0.55, 12, 1.8);
@@ -304,6 +321,27 @@ export class ElevatorScene {
     }
     this.playerX = Math.max(-0.62, Math.min(0.62, this.playerX + dx * dt * 1.45));
     this.playerZ = Math.max(-0.42, Math.min(0.68, this.playerZ + dz * dt * 1.45));
+  }
+
+  private buildDustParticles(): void {
+    const count = 180;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 2.6;
+      positions[i * 3 + 1] = 0.2 + Math.random() * 2.2;
+      positions[i * 3 + 2] = -14.0 + Math.random() * 14.8;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xffebd2,
+      size: 0.022,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+    });
+    this.dustPoints = new THREE.Points(geo, mat);
+    this.scene.add(this.dustPoints);
   }
 
   private buildApartmentIntro(): void {
@@ -674,13 +712,14 @@ export class ElevatorScene {
     this.updateFloorDisplay(50, false);
 
     // Sliding Steel Doors (opening width: 1.32 total, each door 0.68 wide)
+    const doorNormal = createNormalMapFromTexture(metalTex, 1.8);
     const doorMat = new THREE.MeshStandardMaterial({
       map: metalTex,
-      bumpMap: metalTex,
-      bumpScale: 0.012,
+      normalMap: doorNormal,
+      normalScale: new THREE.Vector2(0.7, 0.7),
       color: 0x868d96,
-      metalness: 0.82,
-      roughness: 0.28,
+      metalness: 0.84,
+      roughness: 0.26,
     });
     this.leftDoor = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.06, 0.05), doorMat);
     this.leftDoor.position.set(-0.34, 1.03, -0.96);
@@ -743,6 +782,7 @@ export class ElevatorScene {
     const concreteTex = createConcreteWallTexture();
     const tileTex = createTileFloorTexture();
     const woodFloorTex = createWoodFloorTexture();
+    const wetRoughMap = createWetPuddleRoughnessMap();
 
     this.wallTextures = {
       apartment: wallTex,
@@ -751,6 +791,13 @@ export class ElevatorScene {
       abandoned: concreteTex,
       basement: concreteTex,
     };
+    this.wallNormalMaps = {
+      apartment: createNormalMapFromTexture(wallTex, 1.6),
+      clinic: createNormalMapFromTexture(clinicTex, 2.4),
+      emergency: createNormalMapFromTexture(hazardTex, 2.0),
+      abandoned: createNormalMapFromTexture(concreteTex, 2.6),
+      basement: createNormalMapFromTexture(concreteTex, 2.6),
+    };
     this.floorTextures = {
       apartment: woodFloorTex,
       clinic: tileTex,
@@ -758,20 +805,29 @@ export class ElevatorScene {
       abandoned: tileTex,
       basement: tileTex,
     };
+    const tileNorm = createNormalMapFromTexture(tileTex, 2.2);
+    this.floorNormalMaps = {
+      apartment: createNormalMapFromTexture(woodFloorTex, 1.8),
+      clinic: tileNorm,
+      emergency: tileNorm,
+      abandoned: tileNorm,
+      basement: tileNorm,
+    };
 
     this.corridorWallMat = new THREE.MeshStandardMaterial({
       map: wallTex,
-      bumpMap: wallTex,
-      bumpScale: 0.018,
+      normalMap: this.wallNormalMaps.apartment,
+      normalScale: new THREE.Vector2(0.85, 0.85),
       roughness: 0.78,
       metalness: 0.06,
     });
     this.corridorFloorMat = new THREE.MeshStandardMaterial({
       map: woodFloorTex,
-      bumpMap: woodFloorTex,
-      bumpScale: 0.014,
-      roughness: 0.34,
-      metalness: 0.16,
+      normalMap: this.floorNormalMaps.apartment,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      roughnessMap: wetRoughMap,
+      roughness: 0.85,
+      metalness: 0.18,
     });
     const wallMat = this.corridorWallMat;
     const floorMat = this.corridorFloorMat;
@@ -942,13 +998,12 @@ export class ElevatorScene {
     this.corridorBulbMat.emissive.setHex(cfg.lightColor);
     this.corridorWallMat.color.setHex(cfg.wallTint);
     this.corridorWallMat.map = this.wallTextures[theme];
-    this.corridorWallMat.bumpMap = this.wallTextures[theme];
+    this.corridorWallMat.normalMap = this.wallNormalMaps[theme];
     this.corridorWallMat.needsUpdate = true;
 
     this.corridorFloorMat.color.setHex(cfg.floorTint);
     this.corridorFloorMat.map = this.floorTextures[theme];
-    this.corridorFloorMat.bumpMap = this.floorTextures[theme];
-    this.corridorFloorMat.roughness = theme === 'clinic' || theme === 'emergency' ? 0.25 : 0.42;
+    this.corridorFloorMat.normalMap = this.floorNormalMaps[theme];
     this.corridorFloorMat.needsUpdate = true;
 
     this.corridorThemeLightMultiplier = cfg.lightIntensity;
@@ -1167,6 +1222,17 @@ export class ElevatorScene {
     const corrFlicker = Math.random() < flickerIntensity ? 0.18 + Math.random() * 0.45 : 1.0;
     this.corridorLight.intensity = baseCorridorLight * this.corridorThemeLightMultiplier * corrFlicker;
     this.corridorBulbMat.emissiveIntensity = 1.6 * corrFlicker;
+
+    // Drift floating atmospheric dust motes
+    if (this.dustPoints) {
+      const posAttr = this.dustPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < posAttr.count; i++) {
+        let y = posAttr.getY(i) + dt * 0.08;
+        if (y > 2.45) y = 0.2;
+        posAttr.setY(i, y);
+      }
+      posAttr.needsUpdate = true;
+    }
 
     // Severed monster hand falling onto cab floor
     if (this.severedHand.visible && this.severedHand.position.y > 0.04) {

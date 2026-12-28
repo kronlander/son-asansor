@@ -233,3 +233,78 @@ export function createExitSignTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+/** PDF Step 4: Procedural tangent-space Normal Map from a grayscale height canvas */
+export function createNormalMapFromTexture(sourceTex: THREE.CanvasTexture, strength = 2.2): THREE.CanvasTexture {
+  const srcImg = sourceTex.image as HTMLCanvasElement;
+  const w = srcImg.width;
+  const h = srcImg.height;
+  const sCtx = srcImg.getContext('2d')!;
+  const srcData = sCtx.getImageData(0, 0, w, h).data;
+
+  const [c, ctx] = makeCanvas(w, h);
+  const out = ctx.createImageData(w, h);
+  const dst = out.data;
+
+  const heightAt = (x: number, y: number) => {
+    const cx = (x + w) % w;
+    const cy = (y + h) % h;
+    const i = (cy * w + cx) * 4;
+    return (srcData[i] + srcData[i + 1] + srcData[i + 2]) / (3 * 255);
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (heightAt(x + 1, y) - heightAt(x - 1, y)) * strength;
+      const dy = (heightAt(x, y + 1) - heightAt(x, y - 1)) * strength;
+      let nx = -dx;
+      let ny = -dy;
+      let nz = 1.0;
+      const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      nx /= len;
+      ny /= len;
+      nz /= len;
+
+      const idx = (y * w + x) * 4;
+      dst[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+
+  const normTex = new THREE.CanvasTexture(c);
+  normTex.wrapS = sourceTex.wrapS;
+  normTex.wrapT = sourceTex.wrapT;
+  normTex.repeat.copy(sourceTex.repeat);
+  return normTex;
+}
+
+/** PDF Step 5: Wet puddle roughness map (dark = glossy wet puddle, bright = dry matte floor) */
+export function createWetPuddleRoughnessMap(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#c8c8c8'; // Dry matte base
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Glossy wet puddles along the center corridor
+  for (let i = 0; i < 9; i++) {
+    const px = 45 + Math.random() * 166;
+    const py = 20 + Math.random() * 216;
+    const r = 18 + Math.random() * 34;
+    const grad = ctx.createRadialGradient(px, py, 2, px, py, r);
+    grad.addColorStop(0, 'rgba(22, 22, 22, 0.95)');
+    grad.addColorStop(0.65, 'rgba(45, 45, 45, 0.8)');
+    grad.addColorStop(1, 'rgba(200, 200, 200, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 10);
+  return tex;
+}
