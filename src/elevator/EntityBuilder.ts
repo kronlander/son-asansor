@@ -9,6 +9,9 @@ export interface EntityRig {
   actions: Record<string, THREE.AnimationAction>;
   currentAction?: string;
   headBone?: THREE.Object3D;
+  spineBone?: THREE.Object3D;
+  leftArmBone?: THREE.Object3D;
+  rightArmBone?: THREE.Object3D;
   glowEyes: THREE.Mesh[];
   auraLight?: THREE.PointLight;
   kind: 'human' | 'mimic' | 'stalker' | 'crawler';
@@ -111,6 +114,9 @@ export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler')
   const glowEyes: THREE.Mesh[] = [];
   let mixer: THREE.AnimationMixer | undefined;
   let headBone: THREE.Object3D | undefined;
+  let spineBone: THREE.Object3D | undefined;
+  let leftArmBone: THREE.Object3D | undefined;
+  let rightArmBone: THREE.Object3D | undefined;
   let modelRoot: THREE.Object3D;
   let auraLight: THREE.PointLight | undefined;
 
@@ -124,20 +130,27 @@ export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler')
 
     modelRoot.traverse((obj) => {
       const n = obj.name.toLowerCase();
-      if (!headBone && (n.includes('head') && !n.includes('end'))) {
+      if (!headBone && n.includes('head') && !n.includes('end')) {
         headBone = obj;
+      } else if (!spineBone && (n.endsWith('spine1') || n.endsWith('spine'))) {
+        spineBone = obj;
+      } else if (!leftArmBone && n.endsWith('leftarm')) {
+        leftArmBone = obj;
+      } else if (!rightArmBone && n.endsWith('rightarm')) {
+        rightArmBone = obj;
       }
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         if (kind === 'stalker') {
           mesh.material = new THREE.MeshStandardMaterial({
             color: 0x07090e,
-            roughness: 0.85,
+            roughness: 0.78,
+            metalness: 0.15,
           });
         } else if (kind === 'crawler') {
           mesh.material = new THREE.MeshStandardMaterial({
-            color: 0xbcb4aa,
-            roughness: 0.55,
+            color: 0xc2b5aa,
+            roughness: 0.5,
           });
         } else if (mesh.material) {
           const cloned = (mesh.material as THREE.Material).clone() as THREE.MeshStandardMaterial;
@@ -148,6 +161,11 @@ export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler')
         }
       }
     });
+
+    if (kind === 'stalker') {
+      if (leftArmBone) leftArmBone.scale.set(0.85, 1.45, 0.85);
+      if (rightArmBone) rightArmBone.scale.set(0.85, 1.45, 0.85);
+    }
 
     // Always use Soldier's clean Idle/Walk/Run clips (never Michelle's SambaDance!)
     if (url.includes('Soldier') || url.includes('Michelle')) {
@@ -217,6 +235,9 @@ export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler')
     mixer,
     actions,
     headBone,
+    spineBone,
+    leftArmBone,
+    rightArmBone,
     glowEyes,
     auraLight,
     kind,
@@ -286,7 +307,10 @@ export function animateEntityRig(rig: EntityRig, time: number, speed: number, dt
 
   if (rig.kind === 'stalker') {
     if (rig.headBone) {
-      rig.headBone.rotation.z = Math.sin(time * 24) * 0.15;
+      rig.headBone.rotation.z = Math.sin(time * 24) * 0.18;
+    }
+    if (rig.spineBone) {
+      rig.spineBone.rotation.x = 0.22;
     }
     return;
   }
@@ -302,6 +326,9 @@ export function animateEntityRig(rig: EntityRig, time: number, speed: number, dt
   if (rig.kind === 'mimic' && rig.headBone) {
     if (rig.transformed) {
       rig.headBone.rotation.z = 0.62 + Math.sin(time * 28) * 0.18;
+      if (rig.spineBone) rig.spineBone.rotation.x = 0.25;
+      if (rig.leftArmBone) rig.leftArmBone.rotation.x = -1.15;
+      if (rig.rightArmBone) rig.rightArmBone.rotation.x = -1.15;
     } else if (Math.sin(time * 5.2) > 0.88) {
       rig.headBone.rotation.z = (Math.random() - 0.5) * 0.45;
     } else {

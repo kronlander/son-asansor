@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -99,9 +100,15 @@ export class ElevatorScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ReinhardToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
     container.appendChild(this.renderer.domElement);
+
+    // Realistic PBR environment reflections on brushed steel, glass, and skin
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.42;
+    pmrem.dispose();
 
     this.buildLights();
     this.buildElevatorCab();
@@ -113,12 +120,12 @@ export class ElevatorScene {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(container.clientWidth, Math.max(1, container.clientHeight)),
-      0.55,
       0.35,
-      0.62
+      0.3,
+      0.72
     );
     this.composer.addPass(bloomPass);
-    const filmPass = new FilmPass(0.24);
+    const filmPass = new FilmPass(0.14);
     this.composer.addPass(filmPass);
     this.composer.addPass(new OutputPass());
 
@@ -152,10 +159,10 @@ export class ElevatorScene {
   }
 
   private buildLights(): void {
-    const ambient = new THREE.AmbientLight(0x1f2533, 0.85);
-    this.scene.add(ambient);
+    const hemi = new THREE.HemisphereLight(0xdce6f5, 0x2f2a24, 0.95);
+    this.scene.add(hemi);
 
-    this.cabLight = new THREE.PointLight(0xffdfb0, 2.5, 6, 1.5);
+    this.cabLight = new THREE.PointLight(0xffdfb0, 2.8, 7, 1.4);
     this.cabLight.position.set(0, 2.25, 0.05);
     this.cabLight.castShadow = true;
     this.cabGroup.add(this.cabLight);
@@ -168,11 +175,12 @@ export class ElevatorScene {
     this.repairLight.position.set(-0.78, 1.35, -0.35);
     this.cabGroup.add(this.repairLight);
 
-    this.corridorLight = new THREE.PointLight(0xffd6a5, 3.2, 18, 1.3);
+    this.corridorLight = new THREE.PointLight(0xffd6a5, 3.8, 20, 1.2);
     this.corridorLight.position.set(0, 2.45, -3.5);
+    this.corridorLight.castShadow = true;
     this.corridorGroup.add(this.corridorLight);
 
-    this.corridorFarLight = new THREE.PointLight(0xff8844, 1.6, 16, 1.4);
+    this.corridorFarLight = new THREE.PointLight(0xffaa66, 2.4, 18, 1.3);
     this.corridorFarLight.position.set(0, 2.3, -9.5);
     this.corridorGroup.add(this.corridorFarLight);
 
