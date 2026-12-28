@@ -23,19 +23,21 @@ export interface EntityRig {
 const loader = new GLTFLoader();
 const modelCache = new Map<string, THREE.Group>();
 
+const MODEL_VER = '?v=3';
+
 const RESIDENT_MODELS = [
-  '/models/resident_office.glb',
-  '/models/resident_hoodie.glb',
-  '/models/resident_coat.glb',
-  '/models/resident_sweater.glb',
-  '/models/resident_jacket.glb',
+  `/models/resident_office.glb${MODEL_VER}`,
+  `/models/resident_hoodie.glb${MODEL_VER}`,
+  `/models/resident_coat.glb${MODEL_VER}`,
+  `/models/resident_sweater.glb${MODEL_VER}`,
+  `/models/resident_jacket.glb${MODEL_VER}`,
 ];
 
 const ALL_MODELS = [
   ...RESIDENT_MODELS,
-  '/models/monster_mimic_form.glb',
-  '/models/monster_tall.glb',
-  '/models/monster_crawler.glb',
+  `/models/monster_mimic_form.glb${MODEL_VER}`,
+  `/models/monster_tall.glb${MODEL_VER}`,
+  `/models/monster_crawler.glb${MODEL_VER}`,
 ];
 
 function preloadModels(): void {
@@ -105,10 +107,10 @@ export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler')
   let scale = kind === 'human' ? 0.95 + Math.random() * 0.08 : 1.0;
 
   if (kind === 'stalker') {
-    url = '/models/monster_tall.glb';
+    url = `/models/monster_tall.glb${MODEL_VER}`;
     scale = 1.05;
   } else if (kind === 'crawler') {
-    url = '/models/monster_crawler.glb';
+    url = `/models/monster_crawler.glb${MODEL_VER}`;
     rotY = 0;
     scale = 1.25;
   }
@@ -119,7 +121,7 @@ export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler')
 
   let monsterParts: ArticulatedParts | undefined;
   if (kind === 'mimic') {
-    const monsterRoot = cloneModel('/models/monster_mimic_form.glb', 0, 1.04);
+    const monsterRoot = cloneModel(`/models/monster_mimic_form.glb${MODEL_VER}`, 0, 1.04);
     monsterRoot.visible = false;
     group.add(monsterRoot);
     monsterParts = extractParts(monsterRoot);
