@@ -877,65 +877,29 @@ body {
   gap: 10px;
 }
 
-/* Cool RGB ERDAL BAKKAL Badge */
-@keyframes rgbFlow {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-@keyframes rgbGlow {
-  0%, 100% { box-shadow: 0 0 18px rgba(255, 0, 85, 0.45), 0 0 36px rgba(0, 212, 255, 0.25); }
-  33% { box-shadow: 0 0 18px rgba(0, 255, 136, 0.45), 0 0 36px rgba(255, 180, 0, 0.25); }
-  66% { box-shadow: 0 0 18px rgba(0, 170, 255, 0.5), 0 0 36px rgba(190, 0, 255, 0.3); }
-}
-
-#erdal-bakkal-badge {
+#hit-flash {
   position: fixed;
-  bottom: 20px;
-  right: 28px;
-  z-index: 15;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 22px;
-  border-radius: 999px;
-  background: rgba(8, 10, 15, 0.88);
-  backdrop-filter: blur(12px);
-  border: 2px solid transparent;
-  background-clip: padding-box;
-  animation: rgbGlow 4s linear infinite;
+  inset: 0;
   pointer-events: none;
+  z-index: 4;
+  background: radial-gradient(circle at center, rgba(255, 190, 90, 0.35), rgba(220, 30, 20, 0.25));
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
 }
 
-#erdal-bakkal-badge::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: 999px;
-  padding: 2px;
-  background: linear-gradient(90deg, #ff0055, #ff9900, #00ff88, #00d4ff, #aa00ff, #ff0055);
-  background-size: 300% 300%;
-  animation: rgbFlow 3.5s linear infinite;
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  z-index: -1;
+#hit-flash.active {
+  opacity: 1;
 }
 
-.bakkal-icon {
-  font-size: 15px;
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.6));
-}
-
-.bakkal-text {
-  font-size: 13.5px;
+#hitmarker {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(1.2);
+  pointer-events: none;
+  z-index: 8;
+  font-size: 36px;
   font-weight: 900;
-  letter-spacing: 0.22em;
-  background: linear-gradient(90deg, #ff3366, #ffcc33, #33ff99, #33ccff, #cc66ff, #ff3366);
-  background-size: 300% 300%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: rgbFlow 3.5s linear infinite;
+  color: #ff4d4d;
+  text-shadow: 0 0 14px rgba(255, 40, 40, 0.9);
 }

@@ -62,6 +62,7 @@ export class ElevatorScene {
   private playerZ = 0.48;
   private walkBob = 0;
   private gltfLoader = new GLTFLoader();
+  private particles: Array<{ mesh: THREE.Mesh; vel: THREE.Vector3; life: number }> = [];
   private repairLight!: THREE.PointLight;
   private isBrokenDown = false;
   private menuCamPhase = 0;
@@ -264,7 +265,26 @@ export class ElevatorScene {
   public triggerGunRecoil(): void {
     this.gunRecoil = 1.0;
     this.muzzleLight.intensity = 6.5;
-    this.addShake(0.09);
+    this.addShake(0.15);
+  }
+
+  public spawnImpactBurst(pos: THREE.Vector3, isMonster: boolean): void {
+    const color = isMonster ? 0xaa1111 : 0x991111;
+    const sparkColor = isMonster ? 0xff7722 : 0xcc2222;
+    for (let i = 0; i < 20; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 3 === 0 ? sparkColor : color,
+      });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.045), mat);
+      mesh.position.copy(pos);
+      this.scene.add(mesh);
+      const vel = new THREE.Vector3(
+        (Math.random() - 0.5) * 4.2,
+        0.8 + Math.random() * 2.8,
+        -1.5 - Math.random() * 4.5
+      );
+      this.particles.push({ mesh, vel, life: 0.55 });
+    }
   }
 
   public setGunVisible(visible: boolean): void {
@@ -906,6 +926,22 @@ export class ElevatorScene {
     const corrFlicker = Math.random() < flickerIntensity ? 0.18 + Math.random() * 0.45 : 1.0;
     this.corridorLight.intensity = baseCorridorLight * this.corridorThemeLightMultiplier * corrFlicker;
     this.corridorBulbMat.emissiveIntensity = 1.6 * corrFlicker;
+
+    // Update 3D impact particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.scene.remove(p.mesh);
+        p.mesh.geometry.dispose();
+        (p.mesh.material as THREE.Material).dispose();
+        this.particles.splice(i, 1);
+      } else {
+        p.vel.y -= 9.8 * dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.mesh.scale.setScalar(Math.max(0.1, p.life / 0.55));
+      }
+    }
   }
 
   public render(): void {

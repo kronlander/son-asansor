@@ -8,6 +8,8 @@ export class SoundEngine {
   private humOsc1: OscillatorNode | null = null;
   private humOsc2: OscillatorNode | null = null;
   private humGain: GainNode | null = null;
+  private musicTimer: number | null = null;
+  private musicGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private volume = 0.75;
   private muted = false;
@@ -80,6 +82,55 @@ export class SoundEngine {
 
     this.humOsc1.start(now);
     this.humOsc2.start(now);
+    this.startMusic();
+  }
+
+  private startMusic(): void {
+    if (!this.ctx || !this.masterGain || this.musicTimer !== null) return;
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = 0.085;
+    this.musicGain.connect(this.masterGain);
+
+    // Haunting minor-key horror notes (C3, Eb3, G3, B3, Ab2, F#3)
+    const scale = [130.81, 155.56, 196.0, 246.94, 103.83, 185.0];
+    let step = 0;
+
+    const playNote = () => {
+      if (!this.ctx || !this.musicGain) return;
+      const now = this.ctx.currentTime;
+      const freq = scale[step % scale.length];
+      step++;
+
+      const osc = this.ctx.createOscillator();
+      const pad = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      pad.type = 'triangle';
+      pad.frequency.setValueAtTime(freq * 0.5, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(380, now);
+
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.45, now + 0.9);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 3.6);
+
+      osc.connect(filter);
+      pad.connect(filter);
+      filter.connect(g);
+      g.connect(this.musicGain);
+
+      osc.start(now);
+      pad.start(now);
+      osc.stop(now + 3.7);
+      pad.stop(now + 3.7);
+    };
+
+    playNote();
+    this.musicTimer = window.setInterval(playNote, 3200);
   }
 
   public setAmbienceMoving(moving: boolean): void {
@@ -103,6 +154,14 @@ export class SoundEngine {
     if (this.humGain) {
       this.humGain.disconnect();
       this.humGain = null;
+    }
+    if (this.musicTimer !== null) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    if (this.musicGain) {
+      this.musicGain.disconnect();
+      this.musicGain = null;
     }
   }
 
@@ -448,6 +507,111 @@ export class SoundEngine {
     nGain.connect(this.masterGain);
     src.start(now);
     src.stop(now + 0.5);
+
+    // Metallic shotgun pump-action rack ("chk-chk")
+    const rack = (offset: number, freq: number) => {
+      const rSrc = this.ctx!.createBufferSource();
+      rSrc.buffer = this.noiseBuffer!;
+      const bp = this.ctx!.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = freq;
+      bp.Q.value = 3.5;
+      const rg = this.ctx!.createGain();
+      rg.gain.setValueAtTime(0.26, now + offset);
+      rg.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.06);
+      rSrc.connect(bp);
+      bp.connect(rg);
+      rg.connect(this.masterGain!);
+      rSrc.start(now + offset);
+      rSrc.stop(now + offset + 0.07);
+    };
+    rack(0.34, 1850);
+    rack(0.45, 2400);
+  }
+
+  public playHumanVoice(panicked = false): void {
+    this.init();
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const formant = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sawtooth';
+    const base = panicked ? 240 : 175;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.linearRampToValueAtTime(base * (panicked ? 1.25 : 0.88), now + 0.25);
+
+    formant.type = 'bandpass';
+    formant.frequency.setValueAtTime(750, now);
+    formant.Q.value = 4.5;
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+    osc.connect(formant);
+    formant.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.35);
+  }
+
+  public playMonsterRoar(): void {
+    this.init();
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+
+    const carrier = this.ctx.createOscillator();
+    const mod = this.ctx.createOscillator();
+    const modGain = this.ctx.createGain();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    carrier.type = 'sawtooth';
+    carrier.frequency.setValueAtTime(115, now);
+    carrier.frequency.exponentialRampToValueAtTime(52, now + 0.65);
+
+    mod.type = 'sine';
+    mod.frequency.value = 34;
+    modGain.gain.value = 65;
+
+    filter.type = 'lowpass';
+    filter.frequency.value = 820;
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.32, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+
+    mod.connect(modGain);
+    modGain.connect(carrier.frequency);
+    carrier.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    mod.start(now);
+    carrier.start(now);
+    mod.stop(now + 0.75);
+    carrier.stop(now + 0.75);
+  }
+
+  public playDoorStrain(): void {
+    this.init();
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(185, now);
+    osc.frequency.linearRampToValueAtTime(142, now + 0.45);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.52);
   }
 
   public playDryFire(): void {

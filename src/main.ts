@@ -6,6 +6,8 @@ const mainMenu = document.getElementById('main-menu')!;
 const hud = document.getElementById('hud')!;
 const endingScreen = document.getElementById('ending-screen')!;
 const dangerVignette = document.getElementById('danger-vignette')!;
+const hitFlash = document.getElementById('hit-flash')!;
+const hitmarker = document.getElementById('hitmarker')!;
 
 const hudFloor = document.getElementById('hud-floor')!;
 const hudZone = document.getElementById('hud-zone')!;
@@ -215,6 +217,14 @@ const game = new ElevatorGame(container, {
     strugglePanel.classList.remove('hidden');
     struggleLabel.textContent = label;
     struggleBar.style.width = `${Math.max(0, Math.min(100, progressPct))}%`;
+  },
+  onHitFeedback: () => {
+    hitFlash.classList.add('active');
+    hitmarker.classList.remove('hidden');
+    setTimeout(() => {
+      hitFlash.classList.remove('active');
+      hitmarker.classList.add('hidden');
+    }, 150);
   },
   onEnding: (ending: EndingKind, stats: GameStats) => {
     hud.classList.add('hidden');

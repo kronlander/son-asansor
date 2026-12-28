@@ -51,6 +51,7 @@ export interface GameUICallbacks {
   onRepairStateChange: (active: boolean, switchesLeft: number, timeLeftPct: number) => void;
   onRepairPromptChange: (showPrompt: boolean) => void;
   onStruggleChange: (active: boolean, label: string, progressPct: number) => void;
+  onHitFeedback: () => void;
   onEnding: (ending: EndingKind, stats: GameStats) => void;
 }
 
@@ -100,6 +101,7 @@ export class ElevatorGame {
   private strugglePresses = 0;
   private repairBoxOpened = false;
   private staggerTimer = 0;
+  private knockbackVel = 0;
   private dyingRig: EntityRig | null = null;
   private dyingTimer = 0;
   private keys = new Set<string>();
@@ -193,6 +195,7 @@ export class ElevatorGame {
     this.scene.resetPlayerPosition();
     this.scene.setGunVisible(false);
     this.staggerTimer = 0;
+    this.knockbackVel = 0;
     this.dyingRig = null;
     this.dyingTimer = 0;
     this.stops = this.generateStops(cfg.totalStops);
@@ -265,6 +268,7 @@ export class ElevatorGame {
     this.stats.ammo--;
     this.sound.playGunshot();
     this.scene.triggerGunRecoil();
+    this.ui.onHitFeedback();
     this.ui.onStatsChange({ ...this.stats });
 
     if (this.phase === 'ceiling_breach') {
@@ -305,8 +309,11 @@ export class ElevatorGame {
       const enc = this.currentEncounter;
       // Check chaser first in chase encounter
       if (enc.kind === 'chase' && this.chaserRig) {
-        this.chaserRig.group.position.z -= 4.5;
+        const hitPos = this.chaserRig.group.position.clone().add(new THREE.Vector3(0, 1.35, 0));
+        this.scene.spawnImpactBurst(hitPos, true);
+        this.sound.playMonsterRoar();
         revertMimicStagger(this.chaserRig);
+        this.knockbackVel = -16;
         this.staggerTimer = 2.6;
         this.stats.monstersKilled++;
         this.ui.onStatsChange({ ...this.stats });
@@ -320,10 +327,12 @@ export class ElevatorGame {
           (enc.kind === 'blackout' && enc.blackoutThreat === 'human') ||
           (enc.kind === 'visitor' && Boolean(enc.visitorProfile?.isHuman));
 
+        const hitPos = this.primaryRig.group.position.clone().add(new THREE.Vector3(0, 1.35, 0));
+        this.scene.spawnImpactBurst(hitPos, !isHuman);
         this.ui.onVisitorChange(null);
 
         if (isHuman) {
-          // Innocent human collapses to the floor with 3D death animation!
+          this.sound.playHumanVoice(true);
           this.dyingRig = this.primaryRig;
           this.dyingTimer = 0;
           this.primaryRig = null;
@@ -332,9 +341,9 @@ export class ElevatorGame {
           this.ui.onStatsChange({ ...this.stats });
           this.ui.onSubtitle('EYVAH! Masum bir insanı vurdun! Polis bunu öğrenecek...', true);
         } else {
-          // Monster gets knocked back, reverts to normal form for 2.6s -> MUST close door!
-          this.primaryRig.group.position.z = Math.max(-11.5, this.primaryRig.group.position.z - 4.5);
+          this.sound.playMonsterRoar();
           revertMimicStagger(this.primaryRig);
+          this.knockbackVel = -16;
           this.staggerTimer = 2.6;
           this.stats.monstersKilled++;
           this.ui.onStatsChange({ ...this.stats });
@@ -497,6 +506,7 @@ export class ElevatorGame {
     this.currentEncounter = plan;
     this.primaryResolved = false;
     this.staggerTimer = 0;
+    this.knockbackVel = 0;
     this.dyingRig = null;
     this.stalkerTimer = 0;
     this.stepSoundTimer = 0;
@@ -843,15 +853,18 @@ export class ElevatorGame {
       return;
     }
 
-    // If monster was staggered by shotgun, count down recovery timer
+    // If monster was staggered by shotgun, smooth knockback + count down recovery timer
     if (this.staggerTimer > 0) {
       this.staggerTimer -= dt;
-      if (this.primaryRig) {
-        animateEntityRig(this.primaryRig, this.totalTime, 0, dt);
-        this.primaryRig.group.position.z -= 0.35 * dt;
+      const targetRig = this.primaryRig || this.chaserRig;
+      if (targetRig) {
+        if (this.knockbackVel < -0.1) {
+          targetRig.group.position.z = Math.max(-12.5, targetRig.group.position.z + this.knockbackVel * dt);
+          this.knockbackVel *= Math.pow(0.015, dt);
+        }
+        animateEntityRig(targetRig, this.totalTime, 0, dt);
       }
       if (this.staggerTimer <= 0) {
-        // Recovered! Transforms back and charges at lethal speed!
         this.ui.onSubtitle('TOPARLANDI! ÇOK GEÇ!', true);
         if (this.primaryRig) {
           transformMimic(this.primaryRig);
@@ -916,6 +929,7 @@ export class ElevatorGame {
         if (!rig.transformed && rig.group.position.z >= this.mimicTransformZ) {
           transformMimic(rig);
           this.sound.playMonsterSting();
+          this.sound.playMonsterRoar();
           this.scene.addShake(0.08);
           this.ui.onSubtitle('O İNSAN DEĞİL! KAPIYI KAPAT!', true);
         }
@@ -934,6 +948,7 @@ export class ElevatorGame {
           this.phaseTimer = 0;
           this.strugglePresses = 0;
           this.sound.playMonsterSting();
+          this.sound.playDoorStrain();
           this.scene.addShake(0.12);
           this.ui.onDoorStateChange(true, true);
           this.ui.onStruggleChange(true, 'KAPIYI TUTUYOR! 3 KEZ SPACE BAS! (0/3)', 0);
