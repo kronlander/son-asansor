@@ -903,3 +903,83 @@ body {
   color: #ff4d4d;
   text-shadow: 0 0 14px rgba(255, 40, 40, 0.9);
 }
+
+/* Opening EAS Cinematic */
+#cinematic-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(3, 4, 7, 0.92);
+  transition: background 0.6s ease;
+}
+
+#cinematic-overlay.boarding-mode {
+  background: transparent;
+  pointer-events: none;
+}
+
+.eas-box {
+  width: min(580px, 94vw);
+  background: #080a0f;
+  border: 2px solid #cc2222;
+  box-shadow: 0 0 45px rgba(204, 34, 34, 0.4);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.eas-bar {
+  background: #cc2222;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-align: center;
+  padding: 10px 14px;
+  animation: blink 1s infinite;
+}
+
+.eas-body {
+  padding: 24px 26px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: #e4e8f0;
+}
+
+.eas-lead {
+  color: #ffd166;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  margin-bottom: 12px;
+}
+
+.eas-body p + p {
+  margin-top: 10px;
+}
+
+.eas-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 10px 16px;
+  font-size: 12px;
+  color: #8b93a1;
+  text-align: right;
+}
+
+.btn-skip-cin {
+  position: fixed;
+  bottom: 24px;
+  right: 28px;
+  pointer-events: auto;
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(10, 12, 18, 0.85);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}

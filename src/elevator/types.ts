@@ -62,6 +62,7 @@ export type Difficulty = 'normal' | 'nightmare';
 
 export type GamePhase =
   | 'menu'
+  | 'cinematic'
   | 'descending'
   | 'arriving'
   | 'door_open'
@@ -74,6 +75,8 @@ export type GamePhase =
 
 export type EncounterKind =
   | 'human'
+  | 'crowd_humans'
+  | 'crowd_mixed'
   | 'mimic'
   | 'decoy'
   | 'visitor'

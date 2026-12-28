@@ -52,6 +52,7 @@ export interface GameUICallbacks {
   onRepairPromptChange: (showPrompt: boolean) => void;
   onStruggleChange: (active: boolean, label: string, progressPct: number) => void;
   onHitFeedback: () => void;
+  onCinematicChange: (active: boolean, stage: 'broadcast' | 'boarding' | null) => void;
   onEnding: (ending: EndingKind, stats: GameStats) => void;
 }
 
@@ -69,7 +70,7 @@ export class ElevatorGame {
     monstersBlocked: 0,
     monstersKilled: 0,
     innocentsShot: 0,
-    ammo: 5,
+    ammo: 3,
     totalHumansEncountered: 0,
     difficulty: 'normal',
   };
@@ -81,6 +82,7 @@ export class ElevatorGame {
 
   private primaryRig: EntityRig | null = null;
   private chaserRig: EntityRig | null = null;
+  private crowdRigs: Array<{ rig: EntityRig; isMimic: boolean; resolved: boolean; transformZ: number }> = [];
   private primaryResolved = false;
   private mimicTransformZ = -6.2;
 
@@ -135,6 +137,10 @@ export class ElevatorGame {
       if (e.code === 'Space' || e.key === ' ' || e.code === 'KeyE') {
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur?.();
+        if (this.phase === 'cinematic') {
+          this.skipCinematic();
+          return;
+        }
         if (this.phase === 'repair' && !this.repairBoxOpened && e.code === 'KeyE') {
           this.openRepairBox();
         } else {
@@ -187,7 +193,7 @@ export class ElevatorGame {
       monstersBlocked: 0,
       monstersKilled: 0,
       innocentsShot: 0,
-      ammo: 5,
+      ammo: 3,
       totalHumansEncountered: 0,
       difficulty,
     };
@@ -210,8 +216,10 @@ export class ElevatorGame {
     this.scene.setBreakdownState(false);
     this.scene.setCeilingBreachAmount(0);
     this.repairBoxOpened = false;
-    this.phase = 'descending';
+    this.phase = 'cinematic';
     this.phaseTimer = 0;
+    this.sound.setAmbienceMoving(false);
+    this.sound.playEASAlert();
 
     this.scene.updateFloorDisplay(50, false);
     this.ui.onFloorChange(50);
@@ -221,9 +229,22 @@ export class ElevatorGame {
     this.ui.onRepairStateChange(false, 0, 100);
     this.ui.onRepairPromptChange(false);
     this.ui.onStruggleChange(false, '', 0);
-    this.ui.onSubtitle('WASD ile kabinde gez, Q ile ateş et, SPACE ile kapıyı kapat.', false);
+    this.ui.onCinematicChange(true, 'broadcast');
+    this.ui.onSubtitle(null);
     this.ui.onDoorStateChange(false, false);
     this.ui.onDangerLevel(0);
+  }
+
+  public skipCinematic(): void {
+    if (this.phase !== 'cinematic') return;
+    this.ui.onCinematicChange(false, null);
+    this.scene.resetPlayerPosition();
+    this.scene.setDoorOpenAmount(0);
+    this.sound.playDoorSlam();
+    this.sound.setAmbienceMoving(true);
+    this.phase = 'descending';
+    this.phaseTimer = 0;
+    this.ui.onSubtitle('50. kattan iniş başladı. İnsanları al, yaratıklara kapıyı kapat!', false);
   }
 
   public returnToMenu(): void {
@@ -242,6 +263,7 @@ export class ElevatorGame {
     this.ui.onRepairStateChange(false, 0, 100);
     this.ui.onRepairPromptChange(false);
     this.ui.onStruggleChange(false, '', 0);
+    this.ui.onCinematicChange(false, null);
     this.ui.onDangerLevel(0);
     this.ui.onSubtitle(null);
   }
@@ -307,6 +329,21 @@ export class ElevatorGame {
 
     if (this.phase === 'door_open' && this.currentEncounter) {
       const enc = this.currentEncounter;
+      // Check crowd trailing mimic if in crowd_mixed
+      const crowdMimic = this.crowdRigs.find((c) => c.isMimic && !c.resolved);
+      if (crowdMimic) {
+        const hitPos = crowdMimic.rig.group.position.clone().add(new THREE.Vector3(0, 1.35, 0));
+        this.scene.spawnImpactBurst(hitPos, true);
+        this.sound.playMonsterRoar();
+        revertMimicStagger(crowdMimic.rig);
+        crowdMimic.rig.group.position.z -= 4.0;
+        this.staggerTimer = 2.6;
+        this.stats.monstersKilled++;
+        this.ui.onStatsChange({ ...this.stats });
+        this.ui.onSubtitle('GERİ SAVRULDU! HEMEN KAPIYI KAPAT [SPACE]!', true);
+        return;
+      }
+
       // Check chaser first in chase encounter
       if (enc.kind === 'chase' && this.chaserRig) {
         const hitPos = this.chaserRig.group.position.clone().add(new THREE.Vector3(0, 1.35, 0));
@@ -442,16 +479,17 @@ export class ElevatorGame {
         kinds.push('chase'); // Climax near ground floor
       } else {
         const r = Math.random();
-        if (r < 0.20) kinds.push('human');
-        else if (r < 0.36) kinds.push('visitor');
-        else if (r < 0.50) kinds.push('mimic');
-        else if (r < 0.60) kinds.push('decoy');
-        else if (r < 0.70) kinds.push('jammer');
-        else if (r < 0.79) kinds.push('side_ambush');
-        else if (r < 0.87) kinds.push('stalker');
-        else if (r < 0.93) kinds.push('crawler');
-        else if (r < 0.97) kinds.push('blackout');
-        else kinds.push('chase');
+        if (r < 0.16) kinds.push('human');
+        else if (r < 0.30) kinds.push('crowd_humans');
+        else if (r < 0.43) kinds.push('crowd_mixed');
+        else if (r < 0.56) kinds.push('visitor');
+        else if (r < 0.68) kinds.push('mimic');
+        else if (r < 0.77) kinds.push('decoy');
+        else if (r < 0.85) kinds.push('jammer');
+        else if (r < 0.91) kinds.push('side_ambush');
+        else if (r < 0.95) kinds.push('stalker');
+        else if (r < 0.98) kinds.push('crawler');
+        else kinds.push('blackout');
       }
     }
 
@@ -462,6 +500,8 @@ export class ElevatorGame {
       let visitorProfile: VisitorProfile | undefined;
 
       if (kind === 'human') dialogue = HUMAN_LINES[Math.floor(Math.random() * HUMAN_LINES.length)];
+      else if (kind === 'crowd_humans') dialogue = 'Hepimiz buradayız! Kapıyı kapatma, geliyoruz!';
+      else if (kind === 'crowd_mixed') dialogue = 'Çabuk binelim, arkamdaki kişiyi tanımıyorum...';
       else if (kind === 'mimic' || kind === 'decoy' || kind === 'jammer') dialogue = MIMIC_LINES[Math.floor(Math.random() * MIMIC_LINES.length)];
       else if (kind === 'side_ambush') dialogue = 'Yan dairenin kapısı açıldı...';
       else if (kind === 'chase') dialogue = CHASE_LINES[Math.floor(Math.random() * CHASE_LINES.length)];
@@ -486,6 +526,8 @@ export class ElevatorGame {
   }
 
   private clearActiveEntities(): void {
+    this.crowdRigs.forEach((c) => this.scene.scene.remove(c.rig.group));
+    this.crowdRigs = [];
     if (this.dyingRig) {
       this.scene.scene.remove(this.dyingRig.group);
       this.dyingRig = null;
@@ -521,6 +563,29 @@ export class ElevatorGame {
       this.primaryRig = createEntityRig('human');
       this.primaryRig.group.position.set(0, 0, -11.5);
       this.scene.scene.add(this.primaryRig.group);
+    } else if (plan.kind === 'crowd_humans') {
+      const count = Math.random() > 0.45 ? 3 : 2;
+      const xs = count === 3 ? [-0.36, 0.0, 0.36] : [-0.24, 0.24];
+      for (let i = 0; i < count; i++) {
+        this.stats.totalHumansEncountered++;
+        const rig = createEntityRig('human');
+        rig.group.position.set(xs[i], 0, -10.5 - i * 1.4);
+        this.scene.scene.add(rig.group);
+        this.crowdRigs.push({ rig, isMimic: false, resolved: false, transformZ: -99 });
+      }
+      this.sound.playCrowdMurmur();
+    } else if (plan.kind === 'crowd_mixed') {
+      this.stats.totalHumansEncountered++;
+      const humanRig = createEntityRig('human');
+      humanRig.group.position.set(-0.22, 0, -10.2);
+      this.scene.scene.add(humanRig.group);
+      this.crowdRigs.push({ rig: humanRig, isMimic: false, resolved: false, transformZ: -99 });
+
+      const mimicRig = createEntityRig('mimic');
+      mimicRig.group.position.set(0.24, 0, -13.6);
+      this.scene.scene.add(mimicRig.group);
+      this.crowdRigs.push({ rig: mimicRig, isMimic: true, resolved: false, transformZ: -5.4 });
+      this.sound.playCrowdMurmur();
     } else if (plan.kind === 'visitor') {
       if (plan.visitorProfile?.isHuman) {
         this.stats.totalHumansEncountered++;
@@ -599,7 +664,7 @@ export class ElevatorGame {
     }
 
     // WASD / Arrow movement inside the elevator cab
-    if (this.phase !== 'menu' && this.phase !== 'ending' && this.phase !== 'jumpscare') {
+    if (this.phase !== 'menu' && this.phase !== 'cinematic' && this.phase !== 'ending' && this.phase !== 'jumpscare') {
       let dx = 0;
       let dz = 0;
       if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) dx -= 1;
@@ -610,6 +675,8 @@ export class ElevatorGame {
     }
 
     // Animate dying human collapsing to the floor
+    this.crowdRigs.forEach((c) => this.scene.scene.remove(c.rig.group));
+    this.crowdRigs = [];
     if (this.dyingRig) {
       this.dyingTimer += dt;
       const t = Math.min(1, this.dyingTimer / 0.45);
@@ -639,6 +706,18 @@ export class ElevatorGame {
 
     if (this.phase === 'menu') {
       this.scene.setDoorOpenAmount(0);
+      return;
+    }
+
+    if (this.phase === 'cinematic') {
+      if (this.phaseTimer < 4.5) {
+        this.ui.onCinematicChange(true, 'broadcast');
+      } else if (this.phaseTimer < 7.6) {
+        this.ui.onCinematicChange(true, 'boarding');
+        this.scene.setCinematicBoarding((this.phaseTimer - 4.5) / 3.1);
+      } else {
+        this.skipCinematic();
+      }
       return;
     }
 
@@ -878,6 +957,54 @@ export class ElevatorGame {
       return;
     }
 
+    // Update crowd encounters (multiple humans or human + trailing mimic)
+    if (this.crowdRigs.length > 0) {
+      let anyActive = false;
+      for (const item of this.crowdRigs) {
+        if (item.resolved) continue;
+        anyActive = true;
+        const rig = item.rig;
+        if (item.isMimic) {
+          setMimicFlashlightGlint(rig, this.flashlightOn);
+          if (!rig.transformed && rig.group.position.z >= item.transformZ) {
+            transformMimic(rig);
+            this.sound.playMonsterSting();
+            this.sound.playMonsterRoar();
+            this.ui.onSubtitle('ARKADAKİ TAKLİTÇİ! HEMEN KAPIYI KAPAT!', true);
+          }
+          const spd = rig.transformed ? cfg.mimicSprintSpeed : cfg.mimicWalkSpeed;
+          rig.group.position.z += spd * dt;
+          animateEntityRig(rig, this.totalTime, spd, dt);
+          if (rig.group.position.z >= -1.12) {
+            if (doorPassable) {
+              this.triggerJumpscare(rig);
+              return;
+            } else {
+              rig.group.position.z = -1.12;
+            }
+          }
+        } else {
+          const spd = cfg.humanSpeed;
+          rig.group.position.z += spd * dt;
+          animateEntityRig(rig, this.totalTime, spd, dt);
+          if (rig.group.position.z >= -1.25 && doorPassable) {
+            item.resolved = true;
+            this.scene.scene.remove(rig.group);
+            this.scene.addPassengerToCab(rig.group, this.stats.savedCount);
+            this.stats.savedCount++;
+            this.sound.playSavedChime();
+            this.ui.onStatsChange({ ...this.stats });
+          }
+        }
+      }
+      this.tickFootstep(dt, 0.3, false);
+      if (!anyActive && enc.kind === 'crowd_humans' && this.phase === 'door_open') {
+        this.ui.onSubtitle('Tüm komşular güvenle içeri girdi!', false);
+        this.triggerCloseDoor();
+      }
+      return;
+    }
+
     // Update primary rig
     if (this.primaryRig && !this.primaryResolved) {
       const rig = this.primaryRig;
@@ -1090,7 +1217,18 @@ export class ElevatorGame {
         enc.kind === 'human' ||
         (enc.kind === 'blackout' && enc.blackoutThreat === 'human') ||
         (enc.kind === 'visitor' && Boolean(enc.visitorProfile?.isHuman));
-      if (isHumanStop && !this.primaryResolved) {
+      const unrescuedCrowdHumans = this.crowdRigs.filter((c) => !c.isMimic && !c.resolved).length;
+      if (unrescuedCrowdHumans > 0) {
+        this.stats.lockedOutCount += unrescuedCrowdHumans;
+        this.sound.playDoorBang();
+        this.scene.addShake(0.06);
+        this.ui.onSubtitle(`${unrescuedCrowdHumans} komşu dışarıda kaldı!`, true);
+      } else if (this.crowdRigs.some((c) => c.isMimic)) {
+        this.stats.monstersBlocked++;
+        this.sound.playDoorBang();
+        this.scene.addShake(0.09);
+        this.ui.onSubtitle('Taklitçiyi dışarıda bıraktın!', false);
+      } else if (isHumanStop && !this.primaryResolved) {
         // Locked out a human!
         this.stats.lockedOutCount++;
         this.sound.playDoorBang();

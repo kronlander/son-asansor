@@ -8,6 +8,9 @@ const endingScreen = document.getElementById('ending-screen')!;
 const dangerVignette = document.getElementById('danger-vignette')!;
 const hitFlash = document.getElementById('hit-flash')!;
 const hitmarker = document.getElementById('hitmarker')!;
+const cinematicOverlay = document.getElementById('cinematic-overlay')!;
+const easBox = document.getElementById('eas-box')!;
+const btnSkipCinematic = document.getElementById('btn-skip-cinematic')!;
 
 const hudFloor = document.getElementById('hud-floor')!;
 const hudZone = document.getElementById('hud-zone')!;
@@ -226,6 +229,23 @@ const game = new ElevatorGame(container, {
       hitmarker.classList.add('hidden');
     }, 150);
   },
+  onCinematicChange: (active, stage) => {
+    if (!active) {
+      cinematicOverlay.classList.add('hidden');
+      cinematicOverlay.classList.remove('boarding-mode');
+      hud.classList.remove('hidden');
+      return;
+    }
+    hud.classList.add('hidden');
+    cinematicOverlay.classList.remove('hidden');
+    if (stage === 'broadcast') {
+      cinematicOverlay.classList.remove('boarding-mode');
+      easBox.classList.remove('hidden');
+    } else {
+      cinematicOverlay.classList.add('boarding-mode');
+      easBox.classList.add('hidden');
+    }
+  },
   onEnding: (ending: EndingKind, stats: GameStats) => {
     hud.classList.add('hidden');
     visitorPanel.classList.add('hidden');
@@ -347,6 +367,11 @@ repairPromptBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   repairPromptBtn.blur();
   game.openRepairBox();
+});
+
+btnSkipCinematic.addEventListener('click', () => {
+  btnSkipCinematic.blur();
+  game.skipCinematic();
 });
 
 btnInspectVisitor.addEventListener('click', () => {

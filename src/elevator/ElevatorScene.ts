@@ -304,6 +304,28 @@ export class ElevatorScene {
     this.playerZ = 0.48;
   }
 
+  /** Smoothly walks camera from 50th floor corridor into the elevator cab */
+  public setCinematicBoarding(t: number): void {
+    const clamped = Math.max(0, Math.min(1, t));
+    if (clamped < 0.65) {
+      const k = clamped / 0.65;
+      this.playerX = 0;
+      this.playerZ = -2.8 + k * 3.28; // -2.8 -> +0.48
+      this.lookYaw = Math.PI; // Facing into the elevator (+Z)
+      this.targetYaw = Math.PI;
+      this.walkBob += 0.14;
+      this.setDoorOpenAmount(1.0);
+    } else {
+      const k = (clamped - 0.65) / 0.35;
+      this.playerX = 0;
+      this.playerZ = 0.48;
+      // Turn around inside cab to face the doors (-Z) as they close
+      this.lookYaw = Math.PI * (1 - k);
+      this.targetYaw = this.lookYaw;
+      this.setDoorOpenAmount(1 - k);
+    }
+  }
+
   public focusRepairBox(): void {
     this.playerX = -0.42;
     this.playerZ = -0.18;

@@ -124,7 +124,7 @@
         </div>
         <div class="stat-chip">
           <span>MERMİ</span>
-          <span id="hud-ammo" class="num">5</span>
+          <span id="hud-ammo" class="num">3</span>
         </div>
         <div class="stat-chip">
           <span>FLAŞ</span>
@@ -182,6 +182,26 @@
         <button id="btn-flashlight" type="button">FLAŞ [F]</button>
       </div>
     </div>
+  </div>
+
+  <!-- Opening Cinematic (EAS State Alert + Boarding) -->
+  <div id="cinematic-overlay" class="hidden">
+    <div id="eas-box" class="eas-box">
+      <div class="eas-bar">⚠ ULUSAL ACİL DURUM YAYINI • SOKAĞA ÇIKMA YASAĞI ⚠</div>
+      <div class="eas-body">
+        <p class="eas-lead">TÜM BİNA SAKİNLERİNİN DİKKATİNE</p>
+        <p>
+          Bölgede insan kılığına giren <b>"TAKLİTÇİ"</b> vakaları tespit edilmiştir.
+          Size yaklaşan herkes insan olmayabilir.
+        </p>
+        <p>
+          <b>50. KATTAN</b> tahliye asansörüne binin ve <b>1. KATA</b> inin.
+          1. katta polis ekipleri sizi bekliyor olacak.
+        </p>
+      </div>
+      <div class="eas-footer">YAYIN SONU • TAHLİYE BAŞLIYOR...</div>
+    </div>
+    <button id="btn-skip-cinematic" class="btn-skip-cin" type="button">GEÇ [SPACE]</button>
   </div>
 
   <!-- Ending Screen -->

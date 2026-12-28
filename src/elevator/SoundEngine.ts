@@ -656,4 +656,36 @@ export class SoundEngine {
     osc.start(now);
     osc.stop(now + 1.55);
   }
+
+  /** Authentic dual-tone Emergency Alert System (EAS) warning beep */
+  public playEASAlert(): void {
+    this.init();
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+
+    const playDual = (offset: number, dur: number) => {
+      [853, 960].forEach((f) => {
+        const osc = this.ctx!.createOscillator();
+        const g = this.ctx!.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now + offset);
+        g.gain.setValueAtTime(0.001, now + offset);
+        g.gain.linearRampToValueAtTime(0.12, now + offset + 0.02);
+        g.gain.setValueAtTime(0.12, now + offset + dur - 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+        osc.connect(g);
+        g.connect(this.masterGain!);
+        osc.start(now + offset);
+        osc.stop(now + offset + dur + 0.02);
+      });
+    };
+
+    playDual(0.0, 0.55);
+    playDual(0.75, 0.55);
+  }
+
+  public playCrowdMurmur(): void {
+    this.playHumanVoice(false);
+    setTimeout(() => this.playHumanVoice(true), 180);
+  }
 }
