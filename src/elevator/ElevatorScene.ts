@@ -137,8 +137,9 @@ export class ElevatorScene {
     this.menuMonsterRig = createEntityRig('mimic');
     transformMimic(this.menuMonsterRig);
     setMimicFlashlightGlint(this.menuMonsterRig, true);
-    this.menuMonsterRig.group.position.set(0.38, 0.0, -0.45);
-    this.menuMonsterRig.group.rotation.y = -0.28;
+    this.menuMonsterRig.group.position.set(0.12, 0.0, -1.75);
+    this.menuMonsterRig.group.rotation.y = -0.15;
+    this.menuMonsterRig.group.scale.setScalar(0.92);
     this.menuMonsterRig.group.visible = false;
     this.scene.add(this.menuMonsterRig.group);
     this.buildCorridor();
@@ -1191,22 +1192,23 @@ export class ElevatorScene {
       this.menuHauntTimer += dt;
       this.lookYaw = Math.sin(this.menuCamPhase) * 0.14;
       this.lookPitch = Math.cos(this.menuCamPhase * 0.7) * 0.04;
-      this.setDoorOpenAmount(0.18 + Math.max(0, Math.sin(this.menuHauntTimer * 0.9)) * 0.08);
+      this.setDoorOpenAmount(0.38 + Math.max(0, Math.sin(this.menuHauntTimer * 0.9)) * 0.1);
 
       const cycle = this.menuHauntTimer % 6.0;
       const showHaunt =
-        (cycle > 2.2 && cycle < 3.6) ||
-        (cycle > 4.6 && cycle < 4.95);
+        (cycle > 1.8 && cycle < 3.8) ||
+        (cycle > 4.6 && cycle < 5.05);
       this.menuMonsterRig.group.visible = showHaunt;
       if (showHaunt) {
+        this.menuMonsterRig.group.position.z = cycle > 4.6 ? -1.48 : -1.78;
         const parts = this.menuMonsterRig.monsterParts;
-        if (parts.head) {
-          parts.head.rotation.z = (Math.random() - 0.5) * 0.38;
-          parts.head.rotation.y = -0.2 + (Math.random() - 0.5) * 0.25;
+        if (parts?.head) {
+          parts.head.rotation.z = (Math.random() - 0.5) * 0.34;
+          parts.head.rotation.y = (Math.random() - 0.5) * 0.22;
         }
-        if (parts.armL) parts.armL.rotation.x = -0.85 + Math.sin(this.menuHauntTimer * 18) * 0.12;
-        if (parts.armR) parts.armR.rotation.x = -0.85 - Math.sin(this.menuHauntTimer * 18) * 0.12;
-        this.emergencyLight.intensity = Math.random() < 0.55 ? 2.4 : 0.3;
+        if (parts?.armL) parts.armL.rotation.x = -0.95 + Math.sin(this.menuHauntTimer * 18) * 0.14;
+        if (parts?.armR) parts.armR.rotation.x = -0.95 - Math.sin(this.menuHauntTimer * 18) * 0.14;
+        this.emergencyLight.intensity = Math.random() < 0.6 ? 2.8 : 0.4;
       } else {
         this.emergencyLight.intensity = 0;
       }
