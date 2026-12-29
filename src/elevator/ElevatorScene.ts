@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { createEntityRig, EntityRig, setMimicFlashlightGlint, transformMimic } from './EntityBuilder';
 import {
   createBrushedMetalTexture,
   createClinicWallTexture,
@@ -110,6 +111,8 @@ export class ElevatorScene {
   private targetPitch = 0;
   private shakeAmount = 0;
   private cabBobPhase = 0;
+  private menuMonsterRig!: EntityRig;
+  private menuHauntTimer = 0;
 
   private readonly baseCamPos = new THREE.Vector3(0, 1.56, 0.52);
 
@@ -143,6 +146,14 @@ export class ElevatorScene {
 
     this.buildLights();
     this.buildElevatorCab();
+
+    this.menuMonsterRig = createEntityRig('mimic');
+    transformMimic(this.menuMonsterRig);
+    setMimicFlashlightGlint(this.menuMonsterRig, true);
+    this.menuMonsterRig.group.position.set(0.38, 0.0, -0.45);
+    this.menuMonsterRig.group.rotation.y = -0.28;
+    this.menuMonsterRig.group.visible = false;
+    this.scene.add(this.menuMonsterRig.group);
     this.buildCorridor();
     this.buildApartmentIntro();
     this.buildMonsterHands();
@@ -1201,12 +1212,33 @@ export class ElevatorScene {
     this.passengerGroup.children.forEach((p, idx) => {
       p.position.y = Math.sin(this.cabBobPhase * 0.25 + idx * 1.7) * 0.012;
     });
-    // Smooth camera look or cinematic menu sway
+    // Smooth camera look or cinematic menu sway + FNAF-style monster haunt inside cab
     if (isMenu) {
       this.menuCamPhase += dt * 0.45;
-      this.lookYaw = Math.sin(this.menuCamPhase) * 0.16;
-      this.lookPitch = Math.cos(this.menuCamPhase * 0.7) * 0.05;
+      this.menuHauntTimer += dt;
+      this.lookYaw = Math.sin(this.menuCamPhase) * 0.14;
+      this.lookPitch = Math.cos(this.menuCamPhase * 0.7) * 0.04;
+      this.setDoorOpenAmount(0.18 + Math.max(0, Math.sin(this.menuHauntTimer * 0.9)) * 0.08);
+
+      const cycle = this.menuHauntTimer % 6.0;
+      const showHaunt =
+        (cycle > 2.2 && cycle < 3.6) ||
+        (cycle > 4.6 && cycle < 4.95);
+      this.menuMonsterRig.group.visible = showHaunt;
+      if (showHaunt) {
+        const parts = this.menuMonsterRig.monsterParts;
+        if (parts.head) {
+          parts.head.rotation.z = (Math.random() - 0.5) * 0.38;
+          parts.head.rotation.y = -0.2 + (Math.random() - 0.5) * 0.25;
+        }
+        if (parts.armL) parts.armL.rotation.x = -0.85 + Math.sin(this.menuHauntTimer * 18) * 0.12;
+        if (parts.armR) parts.armR.rotation.x = -0.85 - Math.sin(this.menuHauntTimer * 18) * 0.12;
+        this.emergencyLight.intensity = Math.random() < 0.55 ? 2.4 : 0.3;
+      } else {
+        this.emergencyLight.intensity = 0;
+      }
     } else {
+      this.menuMonsterRig.group.visible = false;
       this.lookYaw += (this.targetYaw - this.lookYaw) * Math.min(1, dt * 8);
       this.lookPitch += (this.targetPitch - this.lookPitch) * Math.min(1, dt * 8);
     }

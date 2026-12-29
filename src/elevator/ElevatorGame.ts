@@ -949,7 +949,6 @@ export class ElevatorGame {
     this.phaseTimer += dt;
 
     if (this.phase === 'menu') {
-      this.scene.setDoorOpenAmount(0);
       return;
     }
 
