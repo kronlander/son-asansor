@@ -28,6 +28,7 @@ const btnCloseDoor = document.getElementById('btn-close-door')!;
 const btnRightDoor = document.getElementById('btn-right-door')!;
 const btnShoot = document.getElementById('btn-shoot')!;
 const btnFlashlight = document.getElementById('btn-flashlight')!;
+const btnMute = document.getElementById('btn-mute')!;
 const repairPromptBtn = document.getElementById('repair-prompt-btn')!;
 
 const repairPanel = document.getElementById('repair-panel')!;
@@ -246,6 +247,9 @@ const game = new ElevatorGame(container, {
     btnRightDoor.classList.toggle('closed', rightClosed);
     btnRightDoor.textContent = rightClosed ? 'SAĞ KAPALI [2]' : 'SAĞ KAPI [2]';
   },
+  onMuteChange: (muted) => {
+    btnMute.textContent = muted ? '🔇 [M]' : '🔊 [M]';
+  },
   onRepairStateChange: (active, switchesLeft, timeLeftPct) => {
     if (!active) {
       repairPanel.classList.add('hidden');
@@ -423,6 +427,11 @@ btnFlashlight.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   btnFlashlight.blur();
   game.toggleFlashlight();
+});
+btnMute.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  btnMute.blur();
+  game.toggleMute();
 });
 repairPromptBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();

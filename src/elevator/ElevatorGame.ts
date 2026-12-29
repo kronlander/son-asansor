@@ -54,6 +54,7 @@ export interface GameUICallbacks {
   onDualVisitorChange: (state: DualVisitorState | null) => void;
   onRadioChange: (intel: RadioIntel | null) => void;
   onSideDoorsChange: (leftClosed: boolean, rightClosed: boolean) => void;
+  onMuteChange: (muted: boolean) => void;
   onRepairStateChange: (active: boolean, switchesLeft: number, timeLeftPct: number) => void;
   onRepairPromptChange: (showPrompt: boolean) => void;
   onStruggleChange: (active: boolean, label: string, progressPct: number) => void;
@@ -118,6 +119,8 @@ export class ElevatorGame {
   private leftDoorClosed = false;
   private rightDoorClosed = false;
   private headYaw = 0;
+  private muted = false;
+  private storyRadioSent = new Set<number>();
   private keys = new Set<string>();
 
   private animFrameId = 0;
@@ -182,6 +185,9 @@ export class ElevatorGame {
       } else if (e.code === 'Digit2') {
         e.preventDefault();
         this.toggleSideDoor('right');
+      } else if (e.code === 'KeyM') {
+        e.preventDefault();
+        this.toggleMute();
       }
     });
 
@@ -192,6 +198,13 @@ export class ElevatorGame {
 
   public setVolume(v: number): void {
     this.sound.setVolume(v);
+  }
+
+  public toggleMute(): boolean {
+    this.muted = !this.muted;
+    this.sound.setMuted(this.muted);
+    this.ui.onMuteChange(this.muted);
+    return this.muted;
   }
 
   public start(difficulty: Difficulty): void {
@@ -230,6 +243,7 @@ export class ElevatorGame {
     this.leftDoorClosed = false;
     this.rightDoorClosed = false;
     this.headYaw = 0;
+    this.storyRadioSent.clear();
     this.scene.setSideDoorOpen('left', 1);
     this.scene.setSideDoorOpen('right', 1);
     this.scene.setHeadYaw(0);
@@ -989,6 +1003,25 @@ export class ElevatorGame {
         this.stats.currentFloor = intFloor;
         this.scene.updateFloorDisplay(intFloor, false);
         this.ui.onFloorChange(intFloor);
+
+        const storyLines: Record<number, { msg: string; warn: boolean }> = {
+          42: { msg: 'Asansör şaftı sarsılıyor! 2. reaktörde sızıntı var, aşağı inmeye devam et!', warn: false },
+          35: { msg: 'BİYO-LAB katına girdin! Denek-14 ve taklitçiler serbest kaldı. Yaka numaralarını kontrol et!', warn: true },
+          25: { msg: 'REAKTÖR KRİZİ! Soğutma çöktü, kabin ışıkları kesilebilir — kablo tamirine hazır ol!', warn: true },
+          15: { msg: '1998\'den beri mühürlü ESKİ DENEY KATI... Tavan kapaklarına ve yan parmaklıklara dikkat et!', warn: true },
+          6: { msg: 'ÇIKIŞ TÜNELİNE yaklaştın! Karantina ekibi 1. katta bekliyor, son katları sağ atlat!', warn: false },
+        };
+        const story = storyLines[intFloor];
+        if (story && !this.storyRadioSent.has(intFloor)) {
+          this.storyRadioSent.add(intFloor);
+          this.sound.playRadioStatic();
+          this.scene.setRadioLed(story.warn);
+          this.ui.onRadioChange({
+            sender: 'ŞEF KEMAL (TELSİZ)',
+            message: story.msg,
+            warning: story.warn,
+          });
+        }
       }
 
       // Trigger elevator breakdown at scheduled breakdown floors
@@ -1174,20 +1207,20 @@ export class ElevatorGame {
     }
 
     if (this.phase === 'jumpscare') {
-      const t = Math.min(1, this.phaseTimer / 0.25);
-      this.scene.setDangerEmergency(1, this.totalTime * 2);
+      const t = Math.min(1, this.phaseTimer / 0.22);
+      this.scene.setDangerEmergency(1, this.totalTime * 2.5);
       if (this.primaryRig) {
-        // Lunge straight at camera with arms raised!
-        const lungeZ = -0.95 + t * 0.72;
+        // Snap head & lunge straight at camera face!
+        const lungeZ = -0.85 + t * 0.78;
         this.primaryRig.group.position.set(
-          (Math.random() - 0.5) * 0.09,
-          0.08 + (Math.random() - 0.5) * 0.07,
+          (Math.random() - 0.5) * 0.07,
+          -0.06 + (Math.random() - 0.5) * 0.06,
           lungeZ
         );
         const parts = this.primaryRig.monsterParts || this.primaryRig.humanParts;
-        if (parts.armL) parts.armL.rotation.x = -1.65;
-        if (parts.armR) parts.armR.rotation.x = -1.65;
-        if (parts.head) parts.head.rotation.z = Math.sin(this.totalTime * 35) * 0.25;
+        if (parts.armL) parts.armL.rotation.x = -1.75;
+        if (parts.armR) parts.armR.rotation.x = -1.75;
+        if (parts.head) parts.head.rotation.z = Math.sin(this.totalTime * 38) * 0.28;
       }
       if (this.phaseTimer >= 1.4) {
         this.phase = 'ending';
@@ -1649,7 +1682,10 @@ export class ElevatorGame {
     if (rig.kind === 'mimic') {
       transformMimic(rig);
     }
-    rig.group.position.set(0, 0.08, -0.25);
+    this.headYaw = 0;
+    this.scene.setHeadYaw(0);
+    this.scene.setFlashlight(true);
+    rig.group.position.set(0, -0.06, -0.25);
     rig.group.rotation.y = 0;
 
     this.sound.playJumpscare();

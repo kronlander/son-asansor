@@ -1199,3 +1199,18 @@ body {
   color: #fff;
   box-shadow: 0 0 16px rgba(224, 60, 40, 0.45);
 }
+
+.mute-chip {
+  pointer-events: auto;
+  position: relative;
+  z-index: 8;
+  cursor: pointer;
+  color: #eef1f5;
+  font-size: 12px;
+  font-weight: 800;
+  transition: background 0.15s ease;
+}
+
+.mute-chip:hover {
+  background: rgba(255, 255, 255, 0.12);
+}

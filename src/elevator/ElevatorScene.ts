@@ -44,6 +44,7 @@ export class ElevatorScene {
   private radioLedMat!: THREE.MeshStandardMaterial;
   private sideAlertL = false;
   private sideAlertR = false;
+  private ashPoints!: THREE.Points;
   private leftSideOpenAmount = 0;
   private rightSideOpenAmount = 0;
   private sideLightL!: THREE.PointLight;
@@ -161,6 +162,7 @@ export class ElevatorScene {
       this.scene.add(this.menuMonsterRig.group);
     });
     this.buildCorridor();
+    this.buildAshParticles();
     this.buildApartmentIntro();
     this.buildMonsterHands();
     this.loadBlenderProps();
@@ -317,6 +319,27 @@ export class ElevatorScene {
     }
     this.playerX = Math.max(-0.62, Math.min(0.62, this.playerX + dx * dt * 1.45));
     this.playerZ = Math.max(-0.42, Math.min(0.68, this.playerZ + dz * dt * 1.45));
+  }
+
+  private buildAshParticles(): void {
+    const count = 90;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 3.2;
+      positions[i * 3 + 1] = Math.random() * 2.4;
+      positions[i * 3 + 2] = 0.6 - Math.random() * 14.0;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xd8cfc2,
+      size: 0.025,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    });
+    this.ashPoints = new THREE.Points(geo, mat);
+    this.scene.add(this.ashPoints);
   }
 
   private buildApartmentIntro(): void {
@@ -1356,6 +1379,29 @@ export class ElevatorScene {
     }
     if (this.sideBeaconRMat) {
       this.sideBeaconRMat.emissiveIntensity = this.sideAlertR ? 0.8 + beaconPulse * 2.5 : 0;
+    }
+
+    // Side alcove eerie flicker when threat is lurking at left or right gate
+    if (this.sideLightL) {
+      this.sideLightL.intensity = this.sideAlertL
+        ? Math.random() < 0.35 ? 0.15 : 1.65
+        : 1.1;
+    }
+    if (this.sideLightR) {
+      this.sideLightR.intensity = this.sideAlertR
+        ? Math.random() < 0.35 ? 0.15 : 1.65
+        : 1.1;
+    }
+
+    // Drift floating bio-ash particles
+    if (this.ashPoints) {
+      const posAttr = this.ashPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < posAttr.count; i++) {
+        let y = posAttr.getY(i) - dt * 0.12;
+        if (y < 0.02) y = 2.38;
+        posAttr.setY(i, y);
+      }
+      posAttr.needsUpdate = true;
     }
 
     // Severed monster hand falling onto cab floor
