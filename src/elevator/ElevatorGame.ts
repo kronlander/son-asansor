@@ -136,6 +136,13 @@ export class ElevatorGame {
   }
 
   private bindInputs(): void {
+    const unlockMenuAudio = () => {
+      this.sound.init();
+      this.sound.startAmbience();
+      this.sound.setAmbienceMoving(false);
+    };
+    window.addEventListener('pointerdown', unlockMenuAudio, { once: true });
+
     window.addEventListener('mousemove', (e) => {
       if (this.phase === 'cinematic') return;
       const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;

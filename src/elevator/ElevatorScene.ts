@@ -1,10 +1,5 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createEntityRig, EntityRig, setMimicFlashlightGlint, transformMimic } from './EntityBuilder';
 import {
   createBrushedMetalTexture,
@@ -34,7 +29,6 @@ export class ElevatorScene {
   public readonly scene: THREE.Scene;
   public readonly camera: THREE.PerspectiveCamera;
   public readonly renderer: THREE.WebGLRenderer;
-  private composer!: EffectComposer;
 
   private cabGroup = new THREE.Group();
   private corridorGroup = new THREE.Group();
@@ -129,20 +123,13 @@ export class ElevatorScene {
     );
     this.camera.position.copy(this.baseCamPos);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
+    this.renderer.shadowMap.enabled = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.15;
     container.appendChild(this.renderer.domElement);
-
-    // Subtle PBR environment reflections without washing out dark horror shadows
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.24;
-    pmrem.dispose();
 
     this.buildLights();
     this.buildElevatorCab();
@@ -159,19 +146,6 @@ export class ElevatorScene {
     this.buildMonsterHands();
     this.loadBlenderProps();
     this.scene.add(this.passengerGroup);
-
-    const w = container.clientWidth;
-    const h = Math.max(1, container.clientHeight);
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(Math.floor(w * 0.5), Math.floor(h * 0.5)),
-      0.24,
-      0.25,
-      0.8
-    );
-    this.composer.addPass(bloomPass);
-    this.composer.addPass(new OutputPass());
 
     window.addEventListener('resize', () => this.onResize(container));
     this.renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -211,7 +185,6 @@ export class ElevatorScene {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
-    this.composer.setSize(w, h);
   }
 
   private buildLights(): void {
@@ -1323,6 +1296,6 @@ export class ElevatorScene {
   }
 
   public render(): void {
-    this.composer.render();
+    this.renderer.render(this.scene, this.camera);
   }
 }

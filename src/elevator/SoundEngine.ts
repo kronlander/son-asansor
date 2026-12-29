@@ -91,56 +91,121 @@ export class SoundEngine {
   private startMusic(): void {
     if (!this.ctx || !this.masterGain || this.musicTimer !== null) return;
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.22;
+    this.musicGain.gain.value = 0.42;
     this.musicGain.connect(this.masterGain);
 
-    // Haunting minor-key horror notes (C3, Eb3, G3, B3, Ab2, F#3)
-    const scale = [130.81, 155.56, 196.0, 246.94, 103.83, 185.0];
+    // Haunted shaft echo/delay bus
+    const delay = this.ctx.createDelay(1.0);
+    delay.delayTime.value = 0.42;
+    const feedback = this.ctx.createGain();
+    feedback.gain.value = 0.42;
+    const echoFilter = this.ctx.createBiquadFilter();
+    echoFilter.type = 'lowpass';
+    echoFilter.frequency.value = 1150;
+    delay.connect(echoFilter);
+    echoFilter.connect(feedback);
+    feedback.connect(delay);
+    echoFilter.connect(this.musicGain);
+
+    // Haunting minor/diminished arpeggio motif + dark chord roots
+    const melody = [261.63, 311.13, 392.0, 369.99, 415.3, 392.0, 311.13, 246.94];
+    const bassRoots = [65.41, 61.74, 51.91, 49.0]; // C2, B1, Ab1, G1
     let step = 0;
 
-    const playNote = () => {
+    const playStep = () => {
       if (!this.ctx || !this.musicGain) return;
       const now = this.ctx.currentTime;
-      const freq = scale[step % scale.length];
+
+      // 1. Eerie detuned music-box / piano note with echo
+      const freq = melody[step % melody.length];
+      const o1 = this.ctx.createOscillator();
+      const o2 = this.ctx.createOscillator();
+      const noteFilter = this.ctx.createBiquadFilter();
+      const ng = this.ctx.createGain();
+
+      o1.type = 'triangle';
+      o1.frequency.setValueAtTime(freq, now);
+      o2.type = 'sine';
+      o2.frequency.setValueAtTime(freq * 1.004, now); // subtle creepy detune
+
+      noteFilter.type = 'lowpass';
+      noteFilter.frequency.setValueAtTime(1450, now);
+
+      ng.gain.setValueAtTime(0.001, now);
+      ng.gain.linearRampToValueAtTime(0.24, now + 0.03);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+
+      o1.connect(noteFilter);
+      o2.connect(noteFilter);
+      noteFilter.connect(ng);
+      ng.connect(this.musicGain);
+      ng.connect(delay);
+
+      o1.start(now);
+      o2.start(now);
+      o1.stop(now + 1.55);
+      o2.stop(now + 1.55);
+
+      // 2. Deep dark horror synth pad every 4 steps
+      if (step % 4 === 0) {
+        const root = bassRoots[Math.floor(step / 4) % bassRoots.length];
+        const pad1 = this.ctx.createOscillator();
+        const pad2 = this.ctx.createOscillator();
+        const padFilter = this.ctx.createBiquadFilter();
+        const pg = this.ctx.createGain();
+
+        pad1.type = 'sawtooth';
+        pad1.frequency.setValueAtTime(root, now);
+        pad2.type = 'triangle';
+        pad2.frequency.setValueAtTime(root * 1.498, now); // fifth/tritone tension
+
+        padFilter.type = 'lowpass';
+        padFilter.frequency.setValueAtTime(260, now);
+        padFilter.frequency.linearRampToValueAtTime(420, now + 1.6);
+
+        pg.gain.setValueAtTime(0.001, now);
+        pg.gain.linearRampToValueAtTime(0.28, now + 0.8);
+        pg.gain.exponentialRampToValueAtTime(0.001, now + 3.4);
+
+        pad1.connect(padFilter);
+        pad2.connect(padFilter);
+        padFilter.connect(pg);
+        pg.connect(this.musicGain);
+
+        pad1.start(now);
+        pad2.start(now);
+        pad1.stop(now + 3.5);
+        pad2.stop(now + 3.5);
+      }
+
+      // 3. Distant industrial shaft clank every 8 steps
+      if (step % 8 === 3) {
+        const clank = this.ctx.createOscillator();
+        const cg = this.ctx.createGain();
+        clank.type = 'sine';
+        clank.frequency.setValueAtTime(145, now);
+        clank.frequency.exponentialRampToValueAtTime(52, now + 0.35);
+        cg.gain.setValueAtTime(0.001, now);
+        cg.gain.linearRampToValueAtTime(0.16, now + 0.01);
+        cg.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        clank.connect(cg);
+        cg.connect(delay);
+        clank.start(now);
+        clank.stop(now + 0.48);
+      }
+
       step++;
-
-      const osc = this.ctx.createOscillator();
-      const pad = this.ctx.createOscillator();
-      const filter = this.ctx.createBiquadFilter();
-      const g = this.ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      pad.type = 'triangle';
-      pad.frequency.setValueAtTime(freq * 0.5, now);
-
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(380, now);
-
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.45, now + 0.9);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 3.6);
-
-      osc.connect(filter);
-      pad.connect(filter);
-      filter.connect(g);
-      g.connect(this.musicGain);
-
-      osc.start(now);
-      pad.start(now);
-      osc.stop(now + 3.7);
-      pad.stop(now + 3.7);
     };
 
-    playNote();
-    this.musicTimer = window.setInterval(playNote, 3200);
+    playStep();
+    this.musicTimer = window.setInterval(playStep, 850);
   }
 
   public setAmbienceMoving(moving: boolean): void {
     if (!this.ctx || !this.humOsc1 || !this.humGain) return;
     const now = this.ctx.currentTime;
     this.humOsc1.frequency.setTargetAtTime(moving ? 58 : 48, now, 0.25);
-    this.humGain.gain.setTargetAtTime(moving ? 0.13 : 0.06, now, 0.25);
+    this.humGain.gain.setTargetAtTime(moving ? 0.24 : 0.13, now, 0.25);
   }
 
   public stopAmbience(): void {
