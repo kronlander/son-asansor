@@ -789,4 +789,44 @@ export class SoundEngine {
     osc.start(now + 0.04);
     osc.stop(now + 0.15);
   }
+
+  /** Heavy metallic iron-bars gate slam */
+  public playGateClang(): void {
+    this.init();
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+
+    [220, 348, 512].forEach((f, idx) => {
+      const osc = this.ctx!.createOscillator();
+      const g = this.ctx!.createGain();
+      osc.type = idx === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.65, now + 0.18);
+      g.gain.setValueAtTime(0.18 / (idx + 1), now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(g);
+      g.connect(this.masterGain!);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    });
+  }
+
+  /** Urgent side-door motion sensor double-beep */
+  public playSideAlertBeep(): void {
+    this.init();
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    [0, 0.16].forEach((offset) => {
+      const osc = this.ctx!.createOscillator();
+      const g = this.ctx!.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(980, now + offset);
+      g.gain.setValueAtTime(0.11, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
+      osc.connect(g);
+      g.connect(this.masterGain!);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.1);
+    });
+  }
 }

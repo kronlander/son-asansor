@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { createEntityRig, EntityRig, setMimicFlashlightGlint, transformMimic } from './EntityBuilder';
+import { createEntityRig, EntityRig, onModelsReady, setMimicFlashlightGlint, transformMimic } from './EntityBuilder';
 import {
   createBrushedMetalTexture,
   createClinicWallTexture,
@@ -39,6 +39,11 @@ export class ElevatorScene {
   private doorOpenAmount = 0; // 0 = closed, 1 = fully open
   private leftSideDoor!: THREE.Group;
   private rightSideDoor!: THREE.Group;
+  private sideBeaconLMat!: THREE.MeshStandardMaterial;
+  private sideBeaconRMat!: THREE.MeshStandardMaterial;
+  private radioLedMat!: THREE.MeshStandardMaterial;
+  private sideAlertL = false;
+  private sideAlertR = false;
   private leftSideOpenAmount = 0;
   private rightSideOpenAmount = 0;
   private sideLightL!: THREE.PointLight;
@@ -142,6 +147,19 @@ export class ElevatorScene {
     this.menuMonsterRig.group.scale.setScalar(0.92);
     this.menuMonsterRig.group.visible = false;
     this.scene.add(this.menuMonsterRig.group);
+
+    onModelsReady(() => {
+      const wasVisible = this.menuMonsterRig.group.visible;
+      this.scene.remove(this.menuMonsterRig.group);
+      this.menuMonsterRig = createEntityRig('mimic');
+      transformMimic(this.menuMonsterRig);
+      setMimicFlashlightGlint(this.menuMonsterRig, true);
+      this.menuMonsterRig.group.position.set(0.12, 0.0, -1.75);
+      this.menuMonsterRig.group.rotation.y = -0.15;
+      this.menuMonsterRig.group.scale.setScalar(0.92);
+      this.menuMonsterRig.group.visible = wasVisible;
+      this.scene.add(this.menuMonsterRig.group);
+    });
     this.buildCorridor();
     this.buildApartmentIntro();
     this.buildMonsterHands();
@@ -647,6 +665,52 @@ export class ElevatorScene {
     this.rightSideDoor = buildBarredGate(1.03);
     this.cabGroup.add(this.rightSideDoor);
 
+    // Side-gate warning beacons above left & right barred gates
+    this.sideBeaconLMat = new THREE.MeshStandardMaterial({
+      color: 0x3a1010,
+      emissive: 0xff1e1e,
+      emissiveIntensity: 0,
+      roughness: 0.3,
+    });
+    const beaconL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.14), this.sideBeaconLMat);
+    beaconL.position.set(-1.03, 1.66, -0.08);
+    this.cabGroup.add(beaconL);
+
+    this.sideBeaconRMat = new THREE.MeshStandardMaterial({
+      color: 0x3a1010,
+      emissive: 0xff1e1e,
+      emissiveIntensity: 0,
+      roughness: 0.3,
+    });
+    const beaconR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.14), this.sideBeaconRMat);
+    beaconR.position.set(1.03, 1.66, -0.08);
+    this.cabGroup.add(beaconR);
+
+    // Compact FNAF operator desk ledge & 3D Radio unit in front of cab seat
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.24), trimMat);
+    desk.position.set(0, 0.86, -0.82);
+    this.cabGroup.add(desk);
+
+    const radioBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 0.14, 0.07),
+      new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.5, metalness: 0.6 })
+    );
+    radioBody.position.set(-0.42, 0.95, -0.80);
+    radioBody.rotation.y = 0.25;
+    const radioAntenna = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.005, 0.007, 0.14, 6),
+      sideBarMat
+    );
+    radioAntenna.position.set(-0.45, 1.08, -0.81);
+    this.radioLedMat = new THREE.MeshStandardMaterial({
+      color: 0x38d387,
+      emissive: 0x38d387,
+      emissiveIntensity: 1.4,
+    });
+    const radioLed = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.018, 0.015), this.radioLedMat);
+    radioLed.position.set(-0.41, 0.98, -0.76);
+    this.cabGroup.add(radioBody, radioAntenna, radioLed);
+
     // Dim side alcoves outside left & right doors
     const alcoveMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.9 });
     const alcoveL = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.5, 1.6), alcoveMat);
@@ -997,6 +1061,18 @@ export class ElevatorScene {
     return side === 'left' ? this.leftSideOpenAmount : this.rightSideOpenAmount;
   }
 
+  public setSideBeacon(side: 'left' | 'right', active: boolean): void {
+    if (side === 'left') this.sideAlertL = active;
+    else this.sideAlertR = active;
+  }
+
+  public setRadioLed(warning: boolean): void {
+    if (!this.radioLedMat) return;
+    this.radioLedMat.color.setHex(warning ? 0xff4a2a : 0x38d387);
+    this.radioLedMat.emissive.setHex(warning ? 0xff4a2a : 0x38d387);
+    this.radioLedMat.emissiveIntensity = warning ? 2.6 : 1.4;
+  }
+
   public applyFloorTheme(floor: number): FloorTheme {
     let theme: FloorTheme = 'apartment';
     if (floor <= 7) theme = 'basement';
@@ -1272,6 +1348,15 @@ export class ElevatorScene {
     const corrFlicker = Math.random() < flickerIntensity ? 0.18 + Math.random() * 0.45 : 1.0;
     this.corridorLight.intensity = baseCorridorLight * this.corridorThemeLightMultiplier * corrFlicker;
     this.corridorBulbMat.emissiveIntensity = 1.6 * corrFlicker;
+
+    // Pulse side-gate warning beacons when a threat is on left or right
+    const beaconPulse = 0.5 + 0.5 * Math.sin(this.cabBobPhase * 1.4);
+    if (this.sideBeaconLMat) {
+      this.sideBeaconLMat.emissiveIntensity = this.sideAlertL ? 0.8 + beaconPulse * 2.5 : 0;
+    }
+    if (this.sideBeaconRMat) {
+      this.sideBeaconRMat.emissiveIntensity = this.sideAlertR ? 0.8 + beaconPulse * 2.5 : 0;
+    }
 
     // Severed monster hand falling onto cab floor
     if (this.severedHand.visible && this.severedHand.position.y > 0.04) {

@@ -22,6 +22,8 @@ export interface EntityRig {
 
 const loader = new GLTFLoader();
 const modelCache = new Map<string, THREE.Group>();
+const readyCallbacks: Array<() => void> = [];
+let modelsAttempted = 0;
 
 const MODEL_VER = '?v=4';
 
@@ -46,20 +48,33 @@ function preloadModels(): void {
       url,
       (gltf) => {
         const root = gltf.scene;
-        root.traverse((child) => {
-          if ((child as THREE.Mesh).isMesh) {
-            child.castShadow = true;
-            child.receiveShadow = true;
-          }
-        });
         modelCache.set(url, root);
+        modelsAttempted++;
+        if (modelsAttempted >= ALL_MODELS.length) {
+          while (readyCallbacks.length > 0) {
+            readyCallbacks.shift()?.();
+          }
+        }
       },
       undefined,
       () => {
-        /* ignore */
+        modelsAttempted++;
+        if (modelsAttempted >= ALL_MODELS.length) {
+          while (readyCallbacks.length > 0) {
+            readyCallbacks.shift()?.();
+          }
+        }
       }
     );
   });
+}
+
+export function onModelsReady(cb: () => void): void {
+  if (modelsAttempted >= ALL_MODELS.length) {
+    cb();
+  } else {
+    readyCallbacks.push(cb);
+  }
 }
 
 preloadModels();
@@ -90,14 +105,22 @@ function cloneModel(url: string, rotY = 0, scale = 1): THREE.Group {
     clone.scale.setScalar(scale);
     return clone;
   }
-  const fallback = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.2, 1.0, 6, 12),
-    new THREE.MeshStandardMaterial({ color: 0x333842, roughness: 0.7 })
+  const container = new THREE.Group();
+  loader.load(
+    url,
+    (gltf) => {
+      modelCache.set(url, gltf.scene);
+      const clone = gltf.scene.clone(true);
+      clone.rotation.y = rotY;
+      clone.scale.setScalar(scale);
+      container.add(clone);
+    },
+    undefined,
+    () => {
+      /* ignore */
+    }
   );
-  body.position.y = 0.9;
-  fallback.add(body);
-  return fallback;
+  return container;
 }
 
 export function createEntityRig(kind: 'human' | 'mimic' | 'stalker' | 'crawler'): EntityRig {
