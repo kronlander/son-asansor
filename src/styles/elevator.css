@@ -1066,3 +1066,87 @@ body {
   letter-spacing: 0.08em;
   cursor: pointer;
 }
+
+/* Radio / Walkie-Talkie HUD */
+.radio-box {
+  position: fixed;
+  top: 78px;
+  left: 24px;
+  width: min(370px, 88vw);
+  background: rgba(10, 14, 20, 0.88);
+  border: 1px solid rgba(56, 211, 135, 0.4);
+  border-left: 4px solid var(--green);
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(10px);
+  z-index: 6;
+}
+
+.radio-box.warning {
+  border-color: rgba(255, 140, 58, 0.55);
+  border-left-color: var(--amber);
+}
+
+.radio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.radio-sender {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--green);
+  font-family: ui-monospace, monospace;
+}
+
+.radio-box.warning .radio-sender {
+  color: var(--amber);
+}
+
+.radio-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(56, 211, 135, 0.16);
+  border: 1px solid rgba(56, 211, 135, 0.45);
+  color: #8bf5be;
+  font-family: ui-monospace, monospace;
+}
+
+.radio-box.warning .radio-badge {
+  background: rgba(224, 60, 40, 0.22);
+  border-color: rgba(224, 60, 40, 0.55);
+  color: #ff8f80;
+}
+
+.radio-msg {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #e4e8f0;
+}
+
+.side-door-btn {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(16, 20, 28, 0.88);
+  color: #eef1f5;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.side-door-btn.closed {
+  background: rgba(224, 60, 40, 0.35);
+  border-color: #ff5b45;
+  color: #fff;
+  box-shadow: 0 0 16px rgba(224, 60, 40, 0.45);
+}

@@ -10,10 +10,20 @@ export interface FloorThemeConfig {
   lightIntensity: number;
 }
 
+export type DoorSide = 'front' | 'left' | 'right';
+
+export interface RadioIntel {
+  sender: string;
+  message: string;
+  verifiedName?: string;
+  verifiedBadge?: string;
+  warning?: boolean;
+}
+
 export const FLOOR_THEMES: Record<FloorTheme, FloorThemeConfig> = {
   apartment: {
-    name: 'APARTMAN KATI',
-    fogColor: 0x040405,
+    name: 'İDARİ SEKTÖR',
+    fogColor: 0x040507,
     lightColor: 0xffcfa0,
     farLightColor: 0xaa5522,
     wallTint: 0x8f8575,
@@ -21,7 +31,7 @@ export const FLOOR_THEMES: Record<FloorTheme, FloorThemeConfig> = {
     lightIntensity: 1.35,
   },
   clinic: {
-    name: 'KLİNİK / OFİS KATI',
+    name: 'BİYO-LAB / KARANTİNA',
     fogColor: 0x03070a,
     lightColor: 0xcbeeff,
     farLightColor: 0x337799,
@@ -30,7 +40,7 @@ export const FLOOR_THEMES: Record<FloorTheme, FloorThemeConfig> = {
     lightIntensity: 1.55,
   },
   emergency: {
-    name: 'ACİL DURUM KATI',
+    name: 'REAKTÖR KRİZİ',
     fogColor: 0x0c0202,
     lightColor: 0xff3b2b,
     farLightColor: 0x990a0a,
@@ -39,7 +49,7 @@ export const FLOOR_THEMES: Record<FloorTheme, FloorThemeConfig> = {
     lightIntensity: 1.3,
   },
   abandoned: {
-    name: 'TERK EDİLMİŞ KAT',
+    name: 'ESKİ DENEY KATI',
     fogColor: 0x030804,
     lightColor: 0x7acc88,
     farLightColor: 0x226633,
@@ -48,7 +58,7 @@ export const FLOOR_THEMES: Record<FloorTheme, FloorThemeConfig> = {
     lightIntensity: 1.15,
   },
   basement: {
-    name: 'ALT KAT / KAZAN DAİRESİ',
+    name: 'ÇIKIŞ TÜNELİ',
     fogColor: 0x080402,
     lightColor: 0xff8833,
     farLightColor: 0x993300,
@@ -96,6 +106,7 @@ export interface VisitorQuestion {
 
 export interface VisitorProfile {
   name: string;
+  badgeId: string;
   isHuman: boolean;
   openingLine: string;
   inspectClue: string;
@@ -113,6 +124,7 @@ export interface DualVisitorState {
 export interface EncounterPlan {
   floor: number;
   kind: EncounterKind;
+  doorSide: DoorSide;
   /** Corridor light behavior for this stop */
   flickerRate: number;
   /** Sub-encounter for blackout stops */

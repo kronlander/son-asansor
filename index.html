@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SON ASANSÖR // THE LAST ELEVATOR</title>
+  <title>TESİS-09: SON ASANSÖR // BIO-LAB ESCAPE</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="/src/styles/elevator.css" />
 </head>
@@ -20,11 +20,11 @@
     <aside class="menu-sidebar">
       <div class="menu-eyebrow">
         <span class="rec-dot"></span>
-        <span>CAM 04 • ASANSÖR KABİNİ • BLENDER 3D</span>
+        <span>CAM 04 • TESİS-09 YERALTI BİYO-LAB</span>
       </div>
 
-      <h1 class="menu-title">SON <span>ASANSÖR</span></h1>
-      <p class="menu-sub">THE LAST ELEVATOR × NO, I'M NOT A HUMAN</p>
+      <h1 class="menu-title">TESİS-09 <span>ASANSÖR</span></h1>
+      <p class="menu-sub">DENEK KAÇIŞI × TELSİZ DOĞRULAMA × FNAF KONTROLÜ</p>
 
       <div id="best-record-pill" class="record-pill hidden">
         <span>EN İYİ DERECE:</span>
@@ -41,8 +41,9 @@
       <!-- Play Tab -->
       <div id="panel-play" class="tab-panel">
         <p class="menu-desc">
-          50. kattasın. Asansörle aşağı inerken kapılar açıldığında koridordan gelenlerle konuş,
-          onları incele ve insan olmayanları dışarıda bırak. Arıza çıkarsa sigortaları onar!
+          Yeraltı biyo-laboratuvarında patlama oldu. Kaçan DENEK'ler insan kılığına giriyor!
+          Sabit kabinden <b>A/D</b> ile sağa-sola bak, telsizden gelen yaka numaralarını doğrula
+          ve <b>1 / SPACE / 2</b> ile kapıları yönet.
         </p>
 
         <div class="diff-grid">
@@ -64,8 +65,8 @@
         </div>
 
         <div class="controls-strip">
-          <span><b>WASD</b> Gez</span>
-          <span><b>SPACE</b> Kapat</span>
+          <span><b>A/D</b> Bak</span>
+          <span><b>1 / SPACE / 2</b> Kapılar</span>
           <span><b>Q</b> Tüfek</span>
           <span><b>F</b> Flaş</span>
         </div>
@@ -157,8 +158,8 @@
     </aside>
 
     <div class="menu-right-badge">
-      <div class="live-cam-tag">CANLI YAYIN • KAT 50</div>
-      <div class="live-cam-hint">Blender 3D Kabin &amp; Prosedürel Korku Sesi</div>
+      <div class="live-cam-tag">CANLI YAYIN • TESİS-09</div>
+      <div class="live-cam-hint">Sabit Kabin + Çift Yan Kapı &amp; Telsiz İstihbaratı</div>
     </div>
   </div>
 
@@ -189,6 +190,15 @@
           <div class="battery-bar"><div id="hud-battery" class="battery-fill"></div></div>
         </div>
       </div>
+    </div>
+
+    <!-- Radio / Walkie-Talkie Intel Box -->
+    <div id="radio-box" class="radio-box hidden">
+      <div class="radio-head">
+        <span id="radio-sender" class="radio-sender">ŞEF KEMAL (TELSİZ)</span>
+        <span id="radio-badge" class="radio-badge hidden"></span>
+      </div>
+      <p id="radio-msg" class="radio-msg">...</p>
     </div>
 
     <!-- Repair Prompt (click to walk up to fuse box) -->
@@ -258,7 +268,9 @@
     <div class="hud-bottom">
       <div id="subtitle-box" class="hidden"></div>
       <div class="action-row">
-        <button id="btn-close-door" type="button">KAPIYI KAPAT [SPACE]</button>
+        <button id="btn-left-door" class="side-door-btn" type="button">SOL KAPI [1]</button>
+        <button id="btn-close-door" type="button">ÖN KAPI [SPACE]</button>
+        <button id="btn-right-door" class="side-door-btn" type="button">SAĞ KAPI [2]</button>
         <button id="btn-shoot" type="button">ATEŞ ET [Q]</button>
         <button id="btn-flashlight" type="button">FLAŞ [F]</button>
       </div>
@@ -268,16 +280,16 @@
   <!-- Opening Cinematic (EAS State Alert + Boarding) -->
   <div id="cinematic-overlay" class="hidden">
     <div id="eas-box" class="eas-box">
-      <div class="eas-bar">⚠ ULUSAL ACİL DURUM YAYINI • SOKAĞA ÇIKMA YASAĞI ⚠</div>
+      <div class="eas-bar">⚠ TESİS-09 ACİL KARANTİNA YAYINI • BİYOLOJİK PATLAMA ⚠</div>
       <div class="eas-body">
-        <p class="eas-lead">TÜM BİNA SAKİNLERİNİN DİKKATİNE</p>
+        <p class="eas-lead">TÜM TESİS-09 PERSONELİNİN DİKKATİNE</p>
         <p>
-          Bölgede insan kılığına giren <b>"TAKLİTÇİ"</b> vakaları tespit edilmiştir.
-          Size yaklaşan herkes insan olmayabilir.
+          Yeraltı deney sektöründe patlama meydana geldi. Kaçan <b>"DENEK"</b> vakaları
+          personel kılığına girebilmektedir.
         </p>
         <p>
-          <b>EN ÜST KATTAN</b> tahliye asansörüne bindiniz ve <b>1. KATA</b> iniyorsunuz.
-          1. katta polis ekipleri sizi bekliyor olacak.
+          Acil tahliye asansörüne binin. <b>A/D</b> ile yan kapıları kontrol edin,
+          <b>Şef Kemal'in</b> telsiz listesiyle yaka numaralarını karşılaştırın!
         </p>
       </div>
       <div class="eas-footer">YAYIN SONU • TAHLİYE BAŞLIYOR...</div>

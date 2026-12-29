@@ -19,7 +19,13 @@ const hudLocked = document.getElementById('hud-locked')!;
 const hudAmmo = document.getElementById('hud-ammo')!;
 const hudBattery = document.getElementById('hud-battery')!;
 const subtitleBox = document.getElementById('subtitle-box')!;
+const radioBox = document.getElementById('radio-box')!;
+const radioSender = document.getElementById('radio-sender')!;
+const radioBadge = document.getElementById('radio-badge')!;
+const radioMsg = document.getElementById('radio-msg')!;
+const btnLeftDoor = document.getElementById('btn-left-door')!;
 const btnCloseDoor = document.getElementById('btn-close-door')!;
+const btnRightDoor = document.getElementById('btn-right-door')!;
 const btnShoot = document.getElementById('btn-shoot')!;
 const btnFlashlight = document.getElementById('btn-flashlight')!;
 const repairPromptBtn = document.getElementById('repair-prompt-btn')!;
@@ -186,7 +192,7 @@ const game = new ElevatorGame(container, {
       return;
     }
     visitorPanel.classList.remove('hidden');
-    visitorName.textContent = profile.name;
+    visitorName.textContent = `${profile.name} (${profile.badgeId})`;
     visitorSpeech.textContent = `"${profile.openingLine}"`;
     visitorClue.classList.add('hidden');
     visitorClue.textContent = profile.inspectClue;
@@ -211,12 +217,34 @@ const game = new ElevatorGame(container, {
     }
     dualVisitorPanel.classList.remove('hidden');
     dualTimerBar.style.width = `${Math.max(0, Math.min(100, state.timeLeftPct))}%`;
-    dualLeftName.textContent = state.left.name;
+    dualLeftName.textContent = `${state.left.name} (${state.left.badgeId})`;
     dualLeftSpeech.textContent = `"${state.left.openingLine}"`;
     dualLeftClue.textContent = `İpucu: ${state.left.inspectClue}`;
-    dualRightName.textContent = state.right.name;
+    dualRightName.textContent = `${state.right.name} (${state.right.badgeId})`;
     dualRightSpeech.textContent = `"${state.right.openingLine}"`;
     dualRightClue.textContent = `İpucu: ${state.right.inspectClue}`;
+  },
+  onRadioChange: (intel) => {
+    if (!intel) {
+      radioBox.classList.add('hidden');
+      return;
+    }
+    radioBox.classList.remove('hidden');
+    radioBox.classList.toggle('warning', Boolean(intel.warning));
+    radioSender.textContent = intel.sender;
+    radioMsg.textContent = intel.message;
+    if (intel.verifiedBadge) {
+      radioBadge.textContent = intel.verifiedBadge;
+      radioBadge.classList.remove('hidden');
+    } else {
+      radioBadge.classList.add('hidden');
+    }
+  },
+  onSideDoorsChange: (leftClosed, rightClosed) => {
+    btnLeftDoor.classList.toggle('closed', leftClosed);
+    btnLeftDoor.textContent = leftClosed ? 'SOL KAPALI [1]' : 'SOL KAPI [1]';
+    btnRightDoor.classList.toggle('closed', rightClosed);
+    btnRightDoor.textContent = rightClosed ? 'SAĞ KAPALI [2]' : 'SAĞ KAPI [2]';
   },
   onRepairStateChange: (active, switchesLeft, timeLeftPct) => {
     if (!active) {
@@ -284,22 +312,22 @@ const game = new ElevatorGame(container, {
     let rank = 'F';
     if (ending === 'good') {
       rank = stats.lockedOutCount === 0 ? 'S' : 'A';
-      endingBadge.textContent = 'İYİ SON • POLİS GÜVENİ %100';
-      endingTitle.textContent = '1. KATA ULAŞTIN';
+      endingBadge.textContent = 'İYİ SON • TESİS-09 TAHLİYESİ BAŞARILI';
+      endingTitle.textContent = 'ÇIKIŞ TÜNELİNE ULAŞTIN';
       endingDesc.textContent =
-        'Polis ekipleri kapıda bekliyor. Masum kimseye ateş etmedin, komşuları kurtardın ve kahraman ilan edildin.';
+        'Polis ve karantina ekipleri kapıda bekliyor. Telsiz kayıtlarına sadık kaldın, masumlara ateş etmedin ve personeli kurtardın.';
     } else if (ending === 'arrested') {
       rank = 'D';
-      endingBadge.textContent = 'TUTUKLANDIN • POLİS MÜDAHALESİ';
+      endingBadge.textContent = 'TUTUKLANDIN • KARANTİNA İHLALİ';
       endingTitle.textContent = 'POLİSLER TARAFINDAN YAKALANDIN';
       endingDesc.textContent =
-        `Panikle ${stats.innocentsShot} masum komşuyu tüfekle vurdun. 1. katta kapılar açıldığında polisler sana güvenmedi ve kelepçeledi.`;
+        `Panikle ${stats.innocentsShot} masum TESİS-09 personelini tüfekle vurdun. Çıkış tünelinde polisler seni kelepçeledi.`;
     } else if (ending === 'guilt') {
       rank = stats.savedCount >= 2 ? 'B' : 'C';
       endingBadge.textContent = 'ŞÜPHELİ SON • GÖZALTI';
       endingTitle.textContent = 'HAYATTA KALDIN... AMA ŞÜPHELİSİN';
       endingDesc.textContent =
-        'Asansör 1. kata ulaştı ama çok fazla komşuyu dışarıda kilitledin. Polis ifaden sırasında sana şüpheyle bakıyor.';
+        'Çıkış tüneline ulaştın ama çok fazla personeli dışarıda kilitledin. Karantina ekibi ifaden sırasında sana şüpheyle bakıyor.';
     } else {
       rank = 'F';
       endingBadge.textContent = 'ÖLÜM • YAKALANDIN';
@@ -371,10 +399,20 @@ document.getElementById('btn-menu')?.addEventListener('click', () => {
   game.returnToMenu();
 });
 
+btnLeftDoor.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  btnLeftDoor.blur();
+  game.toggleSideDoor('left');
+});
 btnCloseDoor.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   btnCloseDoor.blur();
   game.triggerCloseDoor();
+});
+btnRightDoor.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  btnRightDoor.blur();
+  game.toggleSideDoor('right');
 });
 btnShoot.addEventListener('pointerdown', (e) => {
   e.preventDefault();

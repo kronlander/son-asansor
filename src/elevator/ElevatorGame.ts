@@ -6,6 +6,7 @@ import { pickRandomVisitor, VISITOR_PROFILES } from './VisitorData';
 import {
   DIFFICULTY_CONFIGS,
   Difficulty,
+  DoorSide,
   DualVisitorState,
   EncounterKind,
   EncounterPlan,
@@ -13,6 +14,7 @@ import {
   FLOOR_THEMES,
   GamePhase,
   GameStats,
+  RadioIntel,
   VisitorProfile,
 } from './types';
 
@@ -50,6 +52,8 @@ export interface GameUICallbacks {
   onDangerLevel: (level: number) => void;
   onVisitorChange: (profile: VisitorProfile | null) => void;
   onDualVisitorChange: (state: DualVisitorState | null) => void;
+  onRadioChange: (intel: RadioIntel | null) => void;
+  onSideDoorsChange: (leftClosed: boolean, rightClosed: boolean) => void;
   onRepairStateChange: (active: boolean, switchesLeft: number, timeLeftPct: number) => void;
   onRepairPromptChange: (showPrompt: boolean) => void;
   onStruggleChange: (active: boolean, label: string, progressPct: number) => void;
@@ -111,6 +115,9 @@ export class ElevatorGame {
   private dualTimer = 0;
   private dualBetrayed = false;
   private isGiantBreach = false;
+  private leftDoorClosed = false;
+  private rightDoorClosed = false;
+  private headYaw = 0;
   private keys = new Set<string>();
 
   private animFrameId = 0;
@@ -162,6 +169,12 @@ export class ElevatorGame {
       } else if (e.code === 'KeyQ') {
         e.preventDefault();
         this.shootWeapon();
+      } else if (e.code === 'Digit1') {
+        e.preventDefault();
+        this.toggleSideDoor('left');
+      } else if (e.code === 'Digit2') {
+        e.preventDefault();
+        this.toggleSideDoor('right');
       }
     });
 
@@ -207,6 +220,12 @@ export class ElevatorGame {
 
     this.scene.resetPlayerPosition();
     this.scene.setGunVisible(false);
+    this.leftDoorClosed = false;
+    this.rightDoorClosed = false;
+    this.headYaw = 0;
+    this.scene.setSideDoorOpen('left', 1);
+    this.scene.setSideDoorOpen('right', 1);
+    this.scene.setHeadYaw(0);
     this.staggerTimer = 0;
     this.knockbackVel = 0;
     this.dyingRig = null;
@@ -246,6 +265,12 @@ export class ElevatorGame {
     this.ui.onBatteryChange(100, false);
     this.ui.onVisitorChange(null);
     this.ui.onDualVisitorChange(null);
+    this.ui.onSideDoorsChange(false, false);
+    this.ui.onRadioChange({
+      sender: 'ŞEF KEMAL (TELSİZ)',
+      message: 'TESİS-09 alarmda! Ziyaretçi yaka numaralarını telsiz listemle karşılaştır.',
+      warning: true,
+    });
     this.ui.onRepairStateChange(false, 0, 100);
     this.ui.onRepairPromptChange(false);
     this.ui.onStruggleChange(false, '', 0);
@@ -285,6 +310,12 @@ export class ElevatorGame {
     this.phase = 'menu';
     this.ui.onVisitorChange(null);
     this.ui.onDualVisitorChange(null);
+    this.ui.onSideDoorsChange(false, false);
+    this.ui.onRadioChange({
+      sender: 'ŞEF KEMAL (TELSİZ)',
+      message: 'TESİS-09 alarmda! Ziyaretçi yaka numaralarını telsiz listemle karşılaştır.',
+      warning: true,
+    });
     this.ui.onRepairStateChange(false, 0, 100);
     this.ui.onRepairPromptChange(false);
     this.ui.onStruggleChange(false, '', 0);
@@ -424,6 +455,25 @@ export class ElevatorGame {
     this.ui.onBatteryChange(this.battery, this.flashlightOn);
   }
 
+  public toggleSideDoor(side: 'left' | 'right'): void {
+    if (
+      this.phase === 'menu' ||
+      this.phase === 'ending' ||
+      this.phase === 'jumpscare' ||
+      this.phase === 'cinematic'
+    ) {
+      return;
+    }
+    if (side === 'left') {
+      this.leftDoorClosed = !this.leftDoorClosed;
+    } else {
+      this.rightDoorClosed = !this.rightDoorClosed;
+    }
+    this.sound.playDoorSlam();
+    this.scene.addShake(0.04);
+    this.ui.onSideDoorsChange(this.leftDoorClosed, this.rightDoorClosed);
+  }
+
   public triggerCloseDoor(): void {
     if (this.phase === 'door_grab' || this.phase === 'ceiling_breach') {
       this.strugglePresses = Math.min(3, this.strugglePresses + 1);
@@ -558,6 +608,16 @@ export class ElevatorGame {
 
     return chosenFloors.map((floor, idx) => {
       const kind = kinds[idx];
+      const doorSide: DoorSide =
+        kind === 'side_ambush'
+          ? Math.random() < 0.5
+            ? 'left'
+            : 'right'
+          : (kind === 'mimic' || kind === 'crawler' || kind === 'human') && Math.random() < 0.25
+          ? Math.random() < 0.5
+            ? 'left'
+            : 'right'
+          : 'front';
       let dialogue: string | undefined;
       let blackoutThreat: 'human' | 'crawler' | 'stalker' | undefined;
       let visitorProfile: VisitorProfile | undefined;
@@ -589,6 +649,7 @@ export class ElevatorGame {
       return {
         floor,
         kind,
+        doorSide,
         flickerRate: kind === 'stalker' ? 0.16 : kind === 'empty' ? 0.12 : 0.05,
         blackoutThreat,
         visitorProfile,
@@ -614,6 +675,80 @@ export class ElevatorGame {
       this.scene.scene.remove(this.chaserRig.group);
       this.chaserRig = null;
     }
+  }
+
+  private emitRadioIntelForPlan(plan: EncounterPlan): void {
+    this.sound.playRadioStatic();
+
+    if (plan.kind === 'visitor' && plan.visitorProfile) {
+      const p = plan.visitorProfile;
+      if (p.isHuman) {
+        this.ui.onRadioChange({
+          sender: 'ŞEF KEMAL (TELSİZ)',
+          message: `${plan.floor}. katta personel ${p.name} (${p.badgeId}) tahliye bekliyor. Kimlik doğrulandı.`,
+          verifiedName: p.name,
+          verifiedBadge: p.badgeId,
+          warning: false,
+        });
+      } else {
+        this.ui.onRadioChange({
+          sender: 'ŞEF KEMAL (TELSİZ)',
+          message: `UYARI! ${plan.floor}. katta ${p.badgeId} kodlu kayıt YOK veya KARANTİNA İHLALİ! Sakın içeri alma!`,
+          verifiedBadge: 'GEÇERSİZ',
+          warning: true,
+        });
+      }
+      return;
+    }
+
+    if (plan.kind === 'dual_visitor' && plan.dualProfiles) {
+      const realHuman = plan.dualProfiles.find((p) => p.isHuman);
+      if (realHuman) {
+        this.ui.onRadioChange({
+          sender: 'ŞEF KEMAL (TELSİZ)',
+          message: `${plan.floor}. katta tek yetkili personel: ${realHuman.name} (${realHuman.badgeId}). Diğerini vur veya engelle!`,
+          verifiedName: realHuman.name,
+          verifiedBadge: realHuman.badgeId,
+          warning: true,
+        });
+      }
+      return;
+    }
+
+    if (plan.doorSide === 'left' || plan.doorSide === 'right') {
+      const dirLabel = plan.doorSide === 'left' ? 'SOL' : 'SAĞ';
+      const keyLabel = plan.doorSide === 'left' ? '1' : '2';
+      this.ui.onRadioChange({
+        sender: 'ŞEF KEMAL (TELSİZ)',
+        message: `DİKKAT! ${dirLabel} yan kapı sensöründe hareket var! [${keyLabel}] ile yan kapıyı kontrol et!`,
+        warning: true,
+      });
+      return;
+    }
+
+    if (plan.kind === 'human' || plan.kind === 'crowd_humans') {
+      this.ui.onRadioChange({
+        sender: 'ŞEF KEMAL (TELSİZ)',
+        message: `${plan.floor}. katta sivil/personel tespit edildi. Ön kapıyı açık tut.`,
+        warning: false,
+      });
+      return;
+    }
+
+    if (plan.kind === 'empty') {
+      this.ui.onRadioChange({
+        sender: 'ŞEF KEMAL (TELSİZ)',
+        message: `${plan.floor}. kat sessiz... Yine de yan kapıları kontrol et.`,
+        warning: false,
+      });
+      return;
+    }
+
+    this.ui.onRadioChange({
+      sender: 'ŞEF KEMAL (TELSİZ)',
+      message: `TEHLİKE! ${plan.floor}. katta kaçak DENEK sinyali! Flaş [F] ve Tüfek [Q] hazır olsun!`,
+      warning: true,
+    });
   }
 
   private spawnEncounter(plan: EncounterPlan): void {
@@ -723,6 +858,13 @@ export class ElevatorGame {
       this.scene.scene.add(this.chaserRig.group);
     }
 
+    if (this.primaryRig && (plan.doorSide === 'left' || plan.doorSide === 'right')) {
+      const sign = plan.doorSide === 'left' ? -1 : 1;
+      this.primaryRig.group.position.set(sign * 4.8, 0, -0.35);
+      this.primaryRig.group.rotation.y = plan.doorSide === 'left' ? Math.PI / 2 : -Math.PI / 2;
+    }
+
+    this.emitRadioIntelForPlan(plan);
     this.ui.onStatsChange({ ...this.stats });
     if (plan.dialogue) {
       this.ui.onSubtitle(plan.dialogue, plan.kind === 'chase');
@@ -757,20 +899,25 @@ export class ElevatorGame {
       }
     }
 
-    // WASD / Arrow movement inside the elevator cab
+    // FNAF-style fixed seat with wide left/right head look (A/D or Arrow keys)
     if (this.phase !== 'menu' && this.phase !== 'cinematic' && this.phase !== 'ending' && this.phase !== 'jumpscare') {
-      let dx = 0;
-      let dz = 0;
-      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) dx -= 1;
-      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) dx += 1;
-      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) dz -= 1;
-      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) dz += 1;
-      this.scene.movePlayer(dx, dz, dt);
+      let yawInput = 0;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) yawInput += 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) yawInput -= 1;
+      if (yawInput !== 0) {
+        this.headYaw = Math.max(-1.28, Math.min(1.28, this.headYaw + yawInput * 2.4 * dt));
+        this.scene.setHeadYaw(this.headYaw);
+      }
+
+      const targetL = this.leftDoorClosed ? 0 : 1;
+      const targetR = this.rightDoorClosed ? 0 : 1;
+      const curL = this.scene.getSideDoorOpen('left');
+      const curR = this.scene.getSideDoorOpen('right');
+      this.scene.setSideDoorOpen('left', curL + (targetL - curL) * Math.min(1, dt * 14));
+      this.scene.setSideDoorOpen('right', curR + (targetR - curR) * Math.min(1, dt * 14));
     }
 
     // Animate dying human collapsing to the floor
-    this.crowdRigs.forEach((c) => this.scene.scene.remove(c.rig.group));
-    this.crowdRigs = [];
     if (this.dyingRig) {
       this.dyingTimer += dt;
       const t = Math.min(1, this.dyingTimer / 0.45);
@@ -1171,6 +1318,55 @@ export class ElevatorGame {
           : enc.kind === 'decoy' || enc.kind === 'jammer' || enc.kind === 'side_ambush'
           ? 'mimic'
           : enc.kind;
+
+      // Side-door movement along X axis (FNAF Left/Right blast doors)
+      if (enc.doorSide === 'left' || enc.doorSide === 'right') {
+        const sign = enc.doorSide === 'left' ? -1 : 1;
+        const sideClosed = enc.doorSide === 'left' ? this.leftDoorClosed : this.rightDoorClosed;
+        const isHumanSide = effectiveKind === 'human';
+        if (effectiveKind === 'mimic') {
+          setMimicFlashlightGlint(rig, this.flashlightOn);
+          if (!rig.transformed && Math.abs(rig.group.position.x) <= 2.9) {
+            transformMimic(rig);
+            this.sound.playMonsterSting();
+            this.sound.playMonsterRoar();
+            this.ui.onSubtitle(
+              `${enc.doorSide === 'left' ? 'SOL' : 'SAĞ'} YAN KAPIDA DENEK! [${enc.doorSide === 'left' ? '1' : '2'}] İLE KAPAT!`,
+              true
+            );
+          }
+          speed = rig.transformed ? cfg.mimicSprintSpeed * 0.85 : cfg.mimicWalkSpeed;
+        } else if (effectiveKind === 'crawler') {
+          speed = cfg.crawlerSpeed * 0.85;
+        } else {
+          speed = cfg.humanSpeed;
+        }
+
+        rig.group.position.x -= sign * speed * dt;
+        animateEntityRig(rig, this.totalTime, speed, dt);
+        this.tickFootstep(dt, isHumanSide ? 0.42 : 0.25, !isHumanSide);
+
+        if (Math.abs(rig.group.position.x) <= 1.35) {
+          if (sideClosed) {
+            rig.group.position.x = sign * 1.35;
+            if (!isHumanSide && this.phase === 'door_open') {
+              this.primaryResolved = true;
+              this.stats.monstersBlocked++;
+              this.sound.playDoorBang();
+              this.scene.addShake(0.08);
+              this.ui.onStatsChange({ ...this.stats });
+              this.ui.onSubtitle('YAN KAPI DENEĞİ DURDURDU! Ön kapıyı kapatabilirsin [SPACE].', false);
+            }
+          } else if (Math.abs(rig.group.position.x) <= 0.95) {
+            if (isHumanSide) {
+              this.rescuePrimaryHuman();
+            } else {
+              this.triggerJumpscare(rig);
+            }
+          }
+        }
+        return;
+      }
 
       if (effectiveKind === 'visitor') {
         if (!this.visitorArrived) {

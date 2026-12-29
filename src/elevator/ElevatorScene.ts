@@ -42,6 +42,12 @@ export class ElevatorScene {
   private leftDoor!: THREE.Mesh;
   private rightDoor!: THREE.Mesh;
   private doorOpenAmount = 0; // 0 = closed, 1 = fully open
+  private leftSideDoor!: THREE.Mesh;
+  private rightSideDoor!: THREE.Mesh;
+  private leftSideOpenAmount = 0;
+  private rightSideOpenAmount = 0;
+  private sideLightL!: THREE.PointLight;
+  private sideLightR!: THREE.PointLight;
 
   private cabLight!: THREE.PointLight;
   private emergencyLight!: THREE.PointLight;
@@ -610,16 +616,61 @@ export class ElevatorScene {
     tube.position.set(0, 2.38, 0.05);
     this.cabGroup.add(tube);
 
-    // Left, Right, Back walls
-    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 2.1), wallMat);
-    leftWall.position.set(-1.1, 1.2, 0.05);
-    leftWall.receiveShadow = true;
-    this.cabGroup.add(leftWall);
+    // Left & Right walls with Side Doorway cutouts (FNAF-style 2 side doors!)
+    const lBack = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.72), wallMat);
+    lBack.position.set(-1.1, 1.2, 0.74);
+    const lFront = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.64), wallMat);
+    lFront.position.set(-1.1, 1.2, -0.68);
+    const lTop = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.76), trimMat);
+    lTop.position.set(-1.1, 2.24, 0.02);
+    this.cabGroup.add(lBack, lFront, lTop);
 
-    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 2.1), wallMat);
-    rightWall.position.set(1.1, 1.2, 0.05);
-    rightWall.receiveShadow = true;
-    this.cabGroup.add(rightWall);
+    const rBack = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.72), wallMat);
+    rBack.position.set(1.1, 1.2, 0.74);
+    const rFront = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.64), wallMat);
+    rFront.position.set(1.1, 1.2, -0.68);
+    const rTop = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.76), trimMat);
+    rTop.position.set(1.1, 2.24, 0.02);
+    this.cabGroup.add(rBack, rFront, rTop);
+
+    // Sliding Side Blast Doors (at x = -1.03 and x = +1.03, z = 0.02)
+    const sideDoorMat = new THREE.MeshStandardMaterial({
+      map: metalTex,
+      color: 0x5c646e,
+      metalness: 0.8,
+      roughness: 0.35,
+    });
+    this.leftSideDoor = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.04, 0.78), sideDoorMat);
+    this.leftSideDoor.position.set(-1.03, 1.02, 0.02);
+    this.cabGroup.add(this.leftSideDoor);
+
+    this.rightSideDoor = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.04, 0.78), sideDoorMat);
+    this.rightSideDoor.position.set(1.03, 1.02, 0.02);
+    this.cabGroup.add(this.rightSideDoor);
+
+    // Dim side alcoves outside left & right doors
+    const alcoveMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.9 });
+    const alcoveL = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.5, 1.6), alcoveMat);
+    alcoveL.position.set(-2.45, 1.25, 0.02);
+    const alcoveR = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.5, 1.6), alcoveMat);
+    alcoveR.position.set(2.45, 1.25, 0.02);
+    // Keep alcoves hollow visually by using floor/back/ceiling planes
+    this.cabGroup.remove(alcoveL, alcoveR);
+    const sideFloorL = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.1, 1.4), alcoveMat);
+    sideFloorL.position.set(-2.5, -0.05, 0.02);
+    const sideBackL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.5, 1.4), alcoveMat);
+    sideBackL.position.set(-3.8, 1.25, 0.02);
+    this.sideLightL = new THREE.PointLight(0xffaa66, 1.2, 5.5, 1.6);
+    this.sideLightL.position.set(-2.1, 2.1, 0.02);
+    this.cabGroup.add(sideFloorL, sideBackL, this.sideLightL);
+
+    const sideFloorR = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.1, 1.4), alcoveMat);
+    sideFloorR.position.set(2.5, -0.05, 0.02);
+    const sideBackR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.5, 1.4), alcoveMat);
+    sideBackR.position.set(3.8, 1.25, 0.02);
+    this.sideLightR = new THREE.PointLight(0xffaa66, 1.2, 5.5, 1.6);
+    this.sideLightR.position.set(2.1, 2.1, 0.02);
+    this.cabGroup.add(sideFloorR, sideBackR, this.sideLightR);
 
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.45, 0.1), wallMat);
     backWall.position.set(0, 1.2, 1.1);
@@ -932,6 +983,21 @@ export class ElevatorScene {
     return this.doorOpenAmount;
   }
 
+  public setSideDoorOpen(side: 'left' | 'right', amount: number): void {
+    const clamped = Math.max(0, Math.min(1, amount));
+    if (side === 'left') {
+      this.leftSideOpenAmount = clamped;
+      this.leftSideDoor.position.y = 1.02 + clamped * 1.95; // Slides upward like FNAF blast door!
+    } else {
+      this.rightSideOpenAmount = clamped;
+      this.rightSideDoor.position.y = 1.02 + clamped * 1.95;
+    }
+  }
+
+  public getSideDoorOpen(side: 'left' | 'right'): number {
+    return side === 'left' ? this.leftSideOpenAmount : this.rightSideOpenAmount;
+  }
+
   public applyFloorTheme(floor: number): FloorTheme {
     let theme: FloorTheme = 'apartment';
     if (floor <= 7) theme = 'basement';
@@ -976,8 +1042,17 @@ export class ElevatorScene {
   }
 
   public setMouseLook(normX: number, normY: number): void {
-    this.targetYaw = -normX * 0.28;
-    this.targetPitch = -normY * 0.18;
+    // Wide FNAF-style head pan: lets you look at Left Door (-1.25), Front (0), or Right Door (+1.25)
+    this.targetYaw = -normX * 1.28;
+    this.targetPitch = -normY * 0.22;
+  }
+
+  public setHeadYaw(yaw: number): void {
+    this.targetYaw = Math.max(-1.42, Math.min(1.42, yaw));
+  }
+
+  public getHeadYaw(): number {
+    return this.targetYaw;
   }
 
   public addShake(amount: number): void {

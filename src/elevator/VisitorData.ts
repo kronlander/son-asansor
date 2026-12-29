@@ -2,154 +2,104 @@ import { VisitorProfile } from './types';
 
 export const VISITOR_PROFILES: VisitorProfile[] = [
   {
-    name: 'Selim (42. Kat Sakini)',
+    name: 'Dr. Selin Kaya',
+    badgeId: '#402',
     isHuman: true,
-    openingLine: 'Lütfen... kapıyı kapatma. Dairemdeki radyatör patladı, her yer duman oldu.',
-    inspectClue: 'Gözleri normal, elleri hafifçe titriyor ve nefes nefese kalmış.',
+    openingLine: 'Aç kapıyı! Yaka kartım #402, Biyo-Lab patlamasından son anda çıktım!',
+    inspectClue: 'Yaka kartı #402 gerçek, elleri titriyor ve nefes nefese kalmış.',
     questions: [
       {
-        prompt: 'Hangi dairede oturuyorsun?',
-        answer: '42 numara, asansörün hemen solundaki kapı. İstersen kapı numaramı kontrol et.',
+        prompt: 'Patlama nerede oldu?',
+        answer: '3. Sektör Biyo-Reaktörde! Denek-14 kafesinden fırladı, acele et!',
       },
       {
-        prompt: 'Koridorda başka kimseyi gördün mü?',
-        answer: 'Hayır, sadece üst kattan gelen garip sürtünme sesleri duydum... acele edelim!',
-      },
-      {
-        prompt: 'Ellerinde neden iz var?',
-        answer: 'Karanlıkta kapı kolunu ararken duvara çarptım, acele et lütfen!',
+        prompt: 'Güvenlik şifren ne?',
+        answer: 'Telsizdeki Şef Kemal beni onayladı — Kart #402, Dr. Selin Kaya!',
       },
     ],
   },
   {
-    name: 'Meral (Komşu?)',
+    name: 'Teknisyen Bora (?)',
+    badgeId: '#999',
     isHuman: false,
-    openingLine: 'İyi akşamlar. Aşağı mı iniyorsunuz? Ben de inecektim.',
-    inspectClue: 'Gözlerini hiç kırpmıyor. Boynu hafifçe yana eğik ve cildi soluk.',
+    openingLine: 'Selam... Ben Teknisyen Bora. Kartım #999. Beni de yukarı/aşağı al.',
+    inspectClue: 'Yaka kartı #999 sahte (telsiz listesinde yok!), gözlerini hiç kırpmıyor.',
     questions: [
       {
-        prompt: 'Hangi dairede oturuyorsun?',
-        answer: 'Daire... 52. Hayır, 38. Bu binada kapı numaraları pek önemli değil zaten.',
+        prompt: 'Hangi laboratuvarda çalışıyorsun?',
+        answer: 'Sektör... 99. Hayır 12. Numaralar önemli değil, kapıyı aç.',
       },
       {
-        prompt: 'Neden bu kadar sakinsin?',
-        answer: 'Çünkü... artık korkacak bir şey kalmadı. Kapıyı açık tutman yeterli.',
-      },
-      {
-        prompt: 'Işıklar gitti, karanlıkta nasıl geldin?',
-        answer: 'Görmek için ışığa ihtiyacım yok. Seni çok net duyuyorum.',
+        prompt: 'Neden nefes almıyorsun?',
+        answer: 'Havaya ihtiyacım kalmadı. Sadece içeri girmek istiyorum.',
       },
     ],
   },
   {
-    name: 'Emre (Gece Vardiyası)',
+    name: 'Güvenlik Emre',
+    badgeId: '#118',
     isHuman: true,
-    openingLine: 'Kardeşim dur! Merdiven boşluğu kilitli, aşağı inmem lazım!',
-    inspectClue: 'Alnında ter damlaları var, gözbebekleri ışığa normal tepki veriyor.',
+    openingLine: 'Dur! Ben Güvenlik #118 Emre! Tahliye asansörüne yetişmem lazım!',
+    inspectClue: 'Üzerinde Tesis-09 güvenlik kartı #118 var, alnında ter damlaları görünüyor.',
     questions: [
       {
-        prompt: 'Merdivenler neden kilitli?',
-        answer: '30. katta yangın kapısı sıkışmış ya da birileri içeriden kilitlemiş!',
+        prompt: 'Diğer güvenlikler nerede?',
+        answer: 'Acil kapıları kilitlediler ama Denek-07 duvarı deldi!',
       },
       {
-        prompt: 'Elindeki ne?',
-        answer: 'Apartman görevlisinin yedek anahtarı, ama hiçbir kapıyı açmadı.',
+        prompt: 'Telsizde adın var mı?',
+        answer: 'Evet! Şef Kemal beni listeye ekledi, #118 Emre!',
       },
     ],
   },
   {
-    name: 'Yabancı (Paltolu Adam)',
+    name: 'Araştırmacı (?)',
+    badgeId: '#000',
     isHuman: false,
-    openingLine: 'İçeride kaç kişi var? Sıcak mı orası?',
-    inspectClue: 'Flaş vurduğunda dişleri normalden fazla ve keskin görünüyor. Nefes almıyor.',
+    openingLine: 'Dışarısı çok soğuk. Asansörün içi sıcak mı?',
+    inspectClue: 'Flaş vurduğunda dişleri keskin ve simsiyah görünüyor. Kart numarası silinmiş (#000).',
     questions: [
       {
-        prompt: 'Bu binada mı oturuyorsun?',
-        answer: 'Evet. Uzun zamandır... duvarların içindeydim. Artık dışarı çıkmak istiyorum.',
+        prompt: 'Adın ve kart numaran ne?',
+        answer: 'Benim adım... senin adın. Denek odasından yeni çıktım.',
       },
       {
-        prompt: 'Yüzün neden gölgede?',
-        answer: 'Işığın gözlerimi yakıyor. Kapat onu ve beni içeri al.',
+        prompt: 'Neden karanlıkta saklanıyorsun?',
+        answer: 'Işıklar gözlerimi yakıyor. Kapat onu ve kapıyı aç.',
       },
     ],
   },
   {
-    name: 'Zeynep (Öğrenci)',
+    name: 'Asistan Zeynep',
+    badgeId: '#305',
     isHuman: true,
-    openingLine: 'Bekle! Telefonumun şarjı bitti, karanlıkta tek başıma kaldım!',
-    inspectClue: 'Kalp atışı hızlı görünüyor, sesi titrek ama mantıklı konuşuyor.',
+    openingLine: 'Bekle! Ben Asistan Zeynep (#305), karantina kapısı arkamdan kapandı!',
+    inspectClue: 'Kart #305 listede kayıtlı, nabzı hızlı ve sesi gerçekten korkmuş.',
     questions: [
       {
-        prompt: 'Nereden geliyorsun?',
-        answer: '24. kattaki ablamın evinden. Aşağıda sesler duyunca hemen asansöre koştum.',
+        prompt: 'Hangi ekiptensin?',
+        answer: 'Dr. Selin ile aynı ekipteyim, Biyo-Lab 2. kat!',
       },
       {
         prompt: 'Arkamda bir şey var mı?',
-        answer: 'Bilmiyorum, koridorun sonundaki kapı az önce kendiliğinden açıldı!',
+        answer: 'Koridorun ucunda bir gölge hareket etti, lütfen çabuk ol!',
       },
     ],
   },
   {
-    name: 'Tanıdık Ses (?)',
+    name: 'Denek-14 (Taklitçi)',
+    badgeId: '#404',
     isHuman: false,
-    openingLine: 'Beni hatırlamadın mı? Dün asansörde konuşmuştuk.',
-    inspectClue: 'Gülümsemesi yüzüne yapışmış gibi, omuzları ise normalden biraz daha geniş.',
+    openingLine: 'Beni hatırlamadın mı? Az önce laboratuvarda yan yanaydık.',
+    inspectClue: 'Tırnakları kapkara ve kolları normalden uzun. Kart #404 listede YOK!',
     questions: [
       {
-        prompt: 'Adın neydi?',
-        answer: 'Adım... senin adınla aynı. Biz zaten komşuyuz, aç kapıyı.',
+        prompt: 'Kart numaran kaç?',
+        answer: 'Dört... sıfır... dört. Seninle gelmek istiyorum, aç kapıyı.',
       },
       {
-        prompt: 'Neden kıpırdamıyorsun?',
-        answer: 'İçeri girmek için davet bekliyorum. Sadece evet de.',
-      },
-    ],
-  },
-  {
-    name: 'Hakan Bey (Emekli Öğretmen)',
-    isHuman: true,
-    openingLine: 'Evladım lütfen! Astım ilacım aşağıda arabada kaldı, nefesim daralıyor!',
-    inspectClue: 'Elinde gerçekten bir anahtarlık var, elleri yaşlılıktan ve korkudan titriyor.',
-    questions: [
-      {
-        prompt: 'Kaçıncı katta oturuyordun?',
-        answer: '19. kat, daire 4. Yıllardır buradayım, beni tanırsın!',
-      },
-      {
-        prompt: 'Koridorda ne duydun?',
-        answer: 'Üst kattaki kapıların teker teker vurulduğunu duydum, çok korkunçtu!',
-      },
-    ],
-  },
-  {
-    name: 'Elif (?)',
-    isHuman: false,
-    openingLine: 'Merhaba. Yukarı mı çıkıyorsun? Benim katım hep aynı.',
-    inspectClue: 'Tırnakları kapkara ve parmakları normalden bir boğum daha uzun.',
-    questions: [
-      {
-        prompt: 'Asansör aşağı iniyor, farkında değil misin?',
-        answer: 'Yukarı... aşağı... fark etmez. Sen de benimle kalacaksın.',
-      },
-      {
-        prompt: 'Neden karanlıkta bekliyordun?',
-        answer: 'Işıklar yanarken yaklaşamıyorum. Şimdi binmek istiyorum.',
-      },
-    ],
-  },
-  {
-    name: 'Kurye (Can)',
-    isHuman: true,
-    openingLine: 'Abi Allah aşkına tut kapıyı! Sipariş bırakmaya geldim, bina kilitlendi!',
-    inspectClue: 'Üzerinde ıslak yağmurluk var, terlemiş ve gerçekten panik halinde.',
-    questions: [
-      {
-        prompt: 'Kime sipariş getirdin?',
-        answer: '32. katta Daire 7! Kimse kapıyı açmadı, sonra elektrikler kesildi!',
-      },
-      {
-        prompt: 'Yanında başka biri var mı?',
-        answer: 'Merdivenlerin orada uzun bir gölge gördüm, koşarak buraya geldim!',
+        prompt: 'Neden başın yana eğik?',
+        answer: 'Boynum biraz ağrıyor. İçeri girince düzelir.',
       },
     ],
   },

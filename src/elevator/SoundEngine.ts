@@ -691,4 +691,37 @@ export class SoundEngine {
     this.playHumanVoice(false);
     setTimeout(() => this.playHumanVoice(true), 180);
   }
+
+  public playRadioStatic(): void {
+    this.init();
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1600;
+    bp.Q.value = 2.2;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.18, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + 0.24);
+
+    // Walkie-talkie chirp beep
+    const osc = this.ctx.createOscillator();
+    const og = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1350, now + 0.04);
+    og.gain.setValueAtTime(0.14, now + 0.04);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(og);
+    og.connect(this.masterGain);
+    osc.start(now + 0.04);
+    osc.stop(now + 0.15);
+  }
 }
