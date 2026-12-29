@@ -569,6 +569,8 @@ export class ElevatorGame {
 
     if (left === 0) {
       this.scene.setBreakdownState(false);
+      this.headYaw = 0;
+      this.scene.setHeadYaw(0);
       this.sound.playSavedChime();
       this.sound.setAmbienceMoving(true);
       this.ui.onRepairStateChange(false, 0, 100);
@@ -860,7 +862,7 @@ export class ElevatorGame {
 
     if (this.primaryRig && (plan.doorSide === 'left' || plan.doorSide === 'right')) {
       const sign = plan.doorSide === 'left' ? -1 : 1;
-      this.primaryRig.group.position.set(sign * 4.8, 0, -0.35);
+      this.primaryRig.group.position.set(sign * 4.8, 0, -0.08);
       this.primaryRig.group.rotation.y = plan.doorSide === 'left' ? Math.PI / 2 : -Math.PI / 2;
     }
 

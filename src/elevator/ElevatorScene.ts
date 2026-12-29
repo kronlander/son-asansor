@@ -42,8 +42,8 @@ export class ElevatorScene {
   private leftDoor!: THREE.Mesh;
   private rightDoor!: THREE.Mesh;
   private doorOpenAmount = 0; // 0 = closed, 1 = fully open
-  private leftSideDoor!: THREE.Mesh;
-  private rightSideDoor!: THREE.Mesh;
+  private leftSideDoor!: THREE.Group;
+  private rightSideDoor!: THREE.Group;
   private leftSideOpenAmount = 0;
   private rightSideOpenAmount = 0;
   private sideLightL!: THREE.PointLight;
@@ -544,10 +544,9 @@ export class ElevatorScene {
   }
 
   public focusRepairBox(): void {
-    this.playerX = -0.42;
-    this.playerZ = -0.18;
-    this.targetYaw = 0.75;
-    this.targetPitch = -0.1;
+    // Keep player seated at fixed cab position; only pan head toward fuse box
+    this.targetYaw = 0.65;
+    this.targetPitch = -0.05;
   }
 
   private buildElevatorCab(): void {
@@ -616,36 +615,51 @@ export class ElevatorScene {
     tube.position.set(0, 2.38, 0.05);
     this.cabGroup.add(tube);
 
-    // Left & Right walls with Side Doorway cutouts (FNAF-style 2 side doors!)
-    const lBack = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.72), wallMat);
-    lBack.position.set(-1.1, 1.2, 0.74);
-    const lFront = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.64), wallMat);
-    lFront.position.set(-1.1, 1.2, -0.68);
-    const lTop = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.76), trimMat);
-    lTop.position.set(-1.1, 2.24, 0.02);
+    // Left & Right walls with compact Side Barred-Gate cutouts (z = -0.34 to +0.18, height 1.55)
+    const lBack = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.92), wallMat);
+    lBack.position.set(-1.1, 1.2, 0.64);
+    const lFront = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.66), wallMat);
+    lFront.position.set(-1.1, 1.2, -0.67);
+    const lTop = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.90, 0.56), trimMat);
+    lTop.position.set(-1.1, 2.00, -0.08);
     this.cabGroup.add(lBack, lFront, lTop);
 
-    const rBack = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.72), wallMat);
-    rBack.position.set(1.1, 1.2, 0.74);
-    const rFront = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.64), wallMat);
-    rFront.position.set(1.1, 1.2, -0.68);
-    const rTop = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.76), trimMat);
-    rTop.position.set(1.1, 2.24, 0.02);
+    const rBack = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.92), wallMat);
+    rBack.position.set(1.1, 1.2, 0.64);
+    const rFront = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.45, 0.66), wallMat);
+    rFront.position.set(1.1, 1.2, -0.67);
+    const rTop = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.90, 0.56), trimMat);
+    rTop.position.set(1.1, 2.00, -0.08);
     this.cabGroup.add(rBack, rFront, rTop);
 
-    // Sliding Side Blast Doors (at x = -1.03 and x = +1.03, z = 0.02)
-    const sideDoorMat = new THREE.MeshStandardMaterial({
+    // Compact Sliding Iron Barred Gates ("Parmaklık") at x = -1.03 and x = +1.03, z = -0.08
+    const sideBarMat = new THREE.MeshStandardMaterial({
       map: metalTex,
-      color: 0x5c646e,
-      metalness: 0.8,
-      roughness: 0.35,
+      color: 0x6f7782,
+      metalness: 0.85,
+      roughness: 0.3,
     });
-    this.leftSideDoor = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.04, 0.78), sideDoorMat);
-    this.leftSideDoor.position.set(-1.03, 1.02, 0.02);
+    const buildBarredGate = (xPos: number): THREE.Group => {
+      const gate = new THREE.Group();
+      gate.position.set(xPos, 0, -0.08);
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.54), sideBarMat);
+      topBar.position.set(0, 1.52, 0);
+      const midBar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.04, 0.54), sideBarMat);
+      midBar.position.set(0, 0.78, 0);
+      const botBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.54), sideBarMat);
+      botBar.position.set(0, 0.03, 0);
+      gate.add(topBar, midBar, botBar);
+      for (const bz of [-0.21, -0.105, 0, 0.105, 0.21]) {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.52, 8), sideBarMat);
+        rod.position.set(0, 0.77, bz);
+        gate.add(rod);
+      }
+      return gate;
+    };
+    this.leftSideDoor = buildBarredGate(-1.03);
     this.cabGroup.add(this.leftSideDoor);
 
-    this.rightSideDoor = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.04, 0.78), sideDoorMat);
-    this.rightSideDoor.position.set(1.03, 1.02, 0.02);
+    this.rightSideDoor = buildBarredGate(1.03);
     this.cabGroup.add(this.rightSideDoor);
 
     // Dim side alcoves outside left & right doors
@@ -987,10 +1001,10 @@ export class ElevatorScene {
     const clamped = Math.max(0, Math.min(1, amount));
     if (side === 'left') {
       this.leftSideOpenAmount = clamped;
-      this.leftSideDoor.position.y = 1.02 + clamped * 1.95; // Slides upward like FNAF blast door!
+      this.leftSideDoor.position.y = clamped * 1.52; // Compact barred gate slides upward
     } else {
       this.rightSideOpenAmount = clamped;
-      this.rightSideDoor.position.y = 1.02 + clamped * 1.95;
+      this.rightSideDoor.position.y = clamped * 1.52;
     }
   }
 
@@ -1060,21 +1074,21 @@ export class ElevatorScene {
   }
 
   public addPassengerToCab(mesh: THREE.Group, slotIndex: number): void {
-    // Place rescued passengers along the sides/back of the elevator cab
+    // Place rescued passengers behind/beside the seated camera so front & side doors stay unobstructed
     const slots: Array<[number, number, number]> = [
-      [-0.68, 0, 0.55],
-      [0.68, 0, 0.55],
-      [-0.65, 0, 0.05],
-      [0.65, 0, 0.05],
-      [-0.35, 0, 0.72],
-      [0.35, 0, 0.72],
-      [0.0, 0, 0.75],
-      [-0.72, 0, -0.35],
+      [-0.76, 0, 0.74],
+      [0.76, 0, 0.74],
+      [-0.46, 0, 0.84],
+      [0.46, 0, 0.84],
+      [-0.82, 0, 0.46],
+      [0.82, 0, 0.46],
+      [-0.18, 0, 0.88],
+      [0.18, 0, 0.88],
     ];
     const [x, y, z] = slots[slotIndex % slots.length];
     mesh.position.set(x, y, z);
-    mesh.rotation.y = x < 0 ? 0.35 : -0.35;
-    mesh.scale.setScalar(0.92);
+    mesh.rotation.y = x < 0 ? 0.25 : -0.25;
+    mesh.scale.setScalar(0.84);
     this.passengerGroup.add(mesh);
   }
 
