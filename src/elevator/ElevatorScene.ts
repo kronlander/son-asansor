@@ -229,7 +229,7 @@ export class ElevatorScene {
     this.cabGroup.add(this.emergencyLight);
 
     this.repairLight = new THREE.PointLight(0xff5522, 0, 2.2, 1.8);
-    this.repairLight.position.set(-0.78, 1.35, -0.35);
+    this.repairLight.position.set(-0.78, 1.36, -0.68);
     this.cabGroup.add(this.repairLight);
 
     this.corridorLight = new THREE.PointLight(0xffcfa0, 1.35, 14, 1.6);
@@ -1212,9 +1212,11 @@ export class ElevatorScene {
       );
     };
 
-    // Custom Blender 3D Repair / Fuse Box on left elevator wall (clickable!)
+    // Custom Blender 3D Repair / Fuse Box mounted vertically on front-left solid wall (clear of side gate)
+    this.repairBoxGroup.position.set(-1.03, 1.36, -0.68);
+    this.repairBoxGroup.rotation.z = -Math.PI / 2;
     this.cabGroup.add(this.repairBoxGroup);
-    placeModel('/models/elevator_repair_box.glb', this.repairBoxGroup, [-1.02, 1.32, -0.38], Math.PI / 2, 1.0);
+    placeModel('/models/elevator_repair_box.glb', this.repairBoxGroup, [0, 0, 0], 0, 0.9);
     // Security camera in upper right corner of cab
     placeModel('/models/security_cam.glb', this.cabGroup, [0.92, 2.22, -0.78], -Math.PI * 0.75, 0.75);
 
