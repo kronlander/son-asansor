@@ -204,8 +204,8 @@ export class SoundEngine {
   public setAmbienceMoving(moving: boolean): void {
     if (!this.ctx || !this.humOsc1 || !this.humGain) return;
     const now = this.ctx.currentTime;
-    this.humOsc1.frequency.setTargetAtTime(moving ? 58 : 48, now, 0.25);
-    this.humGain.gain.setTargetAtTime(moving ? 0.24 : 0.13, now, 0.25);
+    this.humOsc1.frequency.setTargetAtTime(moving ? 62 : 48, now, 0.25);
+    this.humGain.gain.setTargetAtTime(moving ? 0.28 : 0.16, now, 0.25);
   }
 
   public stopAmbience(): void {
@@ -328,22 +328,36 @@ export class SoundEngine {
     if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
     const now = this.ctx.currentTime;
 
+    // Floor impact thud (heavy monster stomp vs human step)
+    const thud = this.ctx.createOscillator();
+    const thudGain = this.ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(heavy ? 88 : 135, now);
+    thud.frequency.exponentialRampToValueAtTime(heavy ? 28 : 48, now + (heavy ? 0.16 : 0.08));
+    thudGain.gain.setValueAtTime(heavy ? 0.52 : 0.24, now);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.18 : 0.09));
+    thud.connect(thudGain);
+    thudGain.connect(this.masterGain);
+    thud.start(now);
+    thud.stop(now + 0.2);
+
+    // Grit / claw scrape layer
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
 
     const filter = this.ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = heavy ? 190 : 420;
+    filter.type = heavy ? 'bandpass' : 'lowpass';
+    filter.frequency.value = heavy ? 320 : 520;
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(heavy ? 0.42 : 0.26, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.16 : 0.09));
+    gain.gain.setValueAtTime(heavy ? 0.58 : 0.36, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.18 : 0.10));
 
     src.connect(filter);
     filter.connect(gain);
     gain.connect(this.masterGain);
     src.start(now);
-    src.stop(now + 0.18);
+    src.stop(now + 0.2);
   }
 
   public playDoorBang(): void {
@@ -551,30 +565,30 @@ export class SoundEngine {
     const osc = this.ctx.createOscillator();
     const oscGain = this.ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(165, now);
-    osc.frequency.exponentialRampToValueAtTime(32, now + 0.28);
-    oscGain.gain.setValueAtTime(0.75, now);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(28, now + 0.32);
+    oscGain.gain.setValueAtTime(0.92, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
     osc.connect(oscGain);
     oscGain.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.34);
+    osc.stop(now + 0.36);
 
     // Crack/blast noise tail
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2400, now);
-    filter.frequency.exponentialRampToValueAtTime(260, now + 0.45);
+    filter.frequency.setValueAtTime(3200, now);
+    filter.frequency.exponentialRampToValueAtTime(240, now + 0.5);
     const nGain = this.ctx.createGain();
-    nGain.gain.setValueAtTime(0.65, now);
-    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    nGain.gain.setValueAtTime(0.82, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
     src.connect(filter);
     filter.connect(nGain);
     nGain.connect(this.masterGain);
     src.start(now);
-    src.stop(now + 0.5);
+    src.stop(now + 0.55);
 
     // Metallic shotgun pump-action rack ("chk-chk")
     const rack = (offset: number, freq: number) => {
@@ -649,8 +663,22 @@ export class SoundEngine {
     filter.frequency.value = 820;
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.32, now + 0.06);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+    gain.gain.linearRampToValueAtTime(0.52, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+
+    // Screech overtone layer
+    const screech = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    screech.type = 'sawtooth';
+    screech.frequency.setValueAtTime(245, now);
+    screech.frequency.exponentialRampToValueAtTime(118, now + 0.65);
+    sg.gain.setValueAtTime(0.001, now);
+    sg.gain.linearRampToValueAtTime(0.24, now + 0.05);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+    screech.connect(sg);
+    sg.connect(this.masterGain);
+    screech.start(now);
+    screech.stop(now + 0.7);
 
     mod.connect(modGain);
     modGain.connect(carrier.frequency);

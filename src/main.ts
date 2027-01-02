@@ -1,4 +1,5 @@
 import { ElevatorGame } from './elevator/ElevatorGame';
+import { getLang, Lang, setLang, UI_TEXT } from './elevator/i18n';
 import { Difficulty, DualVisitorState, EndingKind, GameStats, VisitorProfile } from './elevator/types';
 
 const container = document.getElementById('game-container')!;
@@ -144,6 +145,7 @@ const bestSavedVal = document.getElementById('best-saved-val')!;
 
 let selectedDifficulty: Difficulty = 'normal';
 let activeVisitor: VisitorProfile | null = null;
+let currentLang: Lang = getLang();
 
 function syncBestRecord(): void {
   const bestRank = localStorage.getItem('last_elevator_best_rank');
@@ -242,10 +244,11 @@ const game = new ElevatorGame(container, {
     }
   },
   onSideDoorsChange: (leftClosed, rightClosed) => {
+    const t = UI_TEXT[currentLang];
     btnLeftDoor.classList.toggle('closed', leftClosed);
-    btnLeftDoor.textContent = leftClosed ? 'SOL KAPALI [1]' : 'SOL KAPI [1]';
+    btnLeftDoor.textContent = leftClosed ? t.leftClosed : t.leftOpen;
     btnRightDoor.classList.toggle('closed', rightClosed);
-    btnRightDoor.textContent = rightClosed ? 'SAĞ KAPALI [2]' : 'SAĞ KAPI [2]';
+    btnRightDoor.textContent = rightClosed ? t.rightClosed : t.rightOpen;
   },
   onMuteChange: (muted) => {
     btnMute.textContent = muted ? '🔇 [M]' : '🔊 [M]';
@@ -313,31 +316,28 @@ const game = new ElevatorGame(container, {
     endInnocents.textContent = String(stats.innocentsShot);
 
     endingBadge.className = `ending-badge ${ending}`;
+    const t = UI_TEXT[currentLang];
     let rank = 'F';
     if (ending === 'good') {
       rank = stats.lockedOutCount === 0 ? 'S' : 'A';
-      endingBadge.textContent = 'İYİ SON • TESİS-09 TAHLİYESİ BAŞARILI';
-      endingTitle.textContent = 'ÇIKIŞ TÜNELİNE ULAŞTIN';
-      endingDesc.textContent =
-        'Polis ve karantina ekipleri kapıda bekliyor. Telsiz kayıtlarına sadık kaldın, masumlara ateş etmedin ve personeli kurtardın.';
+      endingBadge.textContent = t.goodBadge;
+      endingTitle.textContent = t.goodTitle;
+      endingDesc.textContent = t.goodDesc;
     } else if (ending === 'arrested') {
       rank = 'D';
-      endingBadge.textContent = 'TUTUKLANDIN • KARANTİNA İHLALİ';
-      endingTitle.textContent = 'POLİSLER TARAFINDAN YAKALANDIN';
-      endingDesc.textContent =
-        `Panikle ${stats.innocentsShot} masum TESİS-09 personelini tüfekle vurdun. Çıkış tünelinde polisler seni kelepçeledi.`;
+      endingBadge.textContent = t.arrestedBadge;
+      endingTitle.textContent = t.arrestedTitle;
+      endingDesc.textContent = t.arrestedDesc(stats.innocentsShot);
     } else if (ending === 'guilt') {
       rank = stats.savedCount >= 2 ? 'B' : 'C';
-      endingBadge.textContent = 'ŞÜPHELİ SON • GÖZALTI';
-      endingTitle.textContent = 'HAYATTA KALDIN... AMA ŞÜPHELİSİN';
-      endingDesc.textContent =
-        'Çıkış tüneline ulaştın ama çok fazla personeli dışarıda kilitledin. Karantina ekibi ifaden sırasında sana şüpheyle bakıyor.';
+      endingBadge.textContent = t.guiltBadge;
+      endingTitle.textContent = t.guiltTitle;
+      endingDesc.textContent = t.guiltDesc;
     } else {
       rank = 'F';
-      endingBadge.textContent = 'ÖLÜM • YAKALANDIN';
-      endingTitle.textContent = `${stats.currentFloor}. KATTA SONA ERDİ`;
-      endingDesc.textContent =
-        'Kapıyı zamanında kapatamadın. Asansörün ışıkları sönerken içeri giren şey insan değildi.';
+      endingBadge.textContent = t.deadBadge;
+      endingTitle.textContent = t.deadTitle(stats.currentFloor);
+      endingDesc.textContent = t.deadDesc;
     }
     endingRank.textContent = `DERECE: ${rank}`;
 
@@ -458,3 +458,73 @@ document.getElementById('btn-choose-right')?.addEventListener('click', () => gam
 document.getElementById('opt-volume')?.addEventListener('input', (e) => {
   game.setVolume(Number((e.target as HTMLInputElement).value));
 });
+
+const langTrBtn = document.getElementById('lang-tr')!;
+const langEnBtn = document.getElementById('lang-en')!;
+
+function applyLanguage(lang: Lang): void {
+  currentLang = lang;
+  setLang(lang);
+  game.setLanguage(lang);
+  langTrBtn.classList.toggle('active', lang === 'tr');
+  langEnBtn.classList.toggle('active', lang === 'en');
+
+  const t = UI_TEXT[lang];
+  const setText = (id: string, val: string) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  const setHtml = (id: string, val: string) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = val;
+  };
+
+  setText('menu-eyebrow-text', t.eyebrow);
+  setHtml('menu-title', `${t.titleMain} <span>${t.titleAccent}</span>`);
+  setText('menu-sub', t.sub);
+  setText('tab-play', t.tabPlay);
+  setText('tab-guide', t.tabGuide);
+  setText('menu-desc', t.desc);
+  setText('diff-normal-title', t.diffNormal);
+  setText('diff-normal-sub', t.diffNormalSub);
+  setText('diff-night-title', t.diffNightmare);
+  setText('diff-night-sub', t.diffNightmareSub);
+  setText('btn-start', t.startBtn);
+  setText('lbl-volume', t.volumeLabel);
+  setHtml('ctrl-look', t.ctrlLook);
+  setHtml('ctrl-doors', t.ctrlDoors);
+  setHtml('ctrl-gun', t.ctrlGun);
+  setHtml('ctrl-flash', t.ctrlFlash);
+  setText('live-cam-tag', t.recTag);
+  setText('live-cam-hint', t.recHint);
+
+  setText('lbl-floor', t.floorLabel);
+  setText('lbl-saved', t.savedLabel);
+  setText('lbl-locked', t.lockedLabel);
+  setText('lbl-ammo', t.ammoLabel);
+  setText('lbl-flash', t.flashLabel);
+  setText('btn-left-door', t.leftOpen);
+  setText('btn-close-door', t.frontDoor);
+  setText('btn-right-door', t.rightOpen);
+  setText('btn-shoot', t.shootBtn);
+  setText('btn-flashlight', t.flashBtn);
+  setText('repair-prompt-btn', t.repairPrompt);
+
+  setText('eas-bar', t.easBar);
+  setText('eas-lead', t.easLead);
+  setHtml('eas-p1', t.easP1);
+  setHtml('eas-p2', t.easP2);
+  setText('eas-footer', t.easFooter);
+  setText('btn-skip-cinematic', t.skipBtn);
+
+  setText('btn-retry', t.retryBtn);
+  setText('btn-menu', t.menuBtn);
+  setText('lbl-end-saved', t.endStatSaved);
+  setText('lbl-end-locked', t.endStatLocked);
+  setText('lbl-end-blocked', t.endStatBlocked);
+  setText('lbl-end-innocents', t.endStatInnocents);
+}
+
+langTrBtn.addEventListener('click', () => applyLanguage('tr'));
+langEnBtn.addEventListener('click', () => applyLanguage('en'));
+applyLanguage(currentLang);

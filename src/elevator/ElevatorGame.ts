@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ElevatorScene } from './ElevatorScene';
 import { SoundEngine } from './SoundEngine';
 import { animateEntityRig, createEntityRig, EntityRig, revertMimicStagger, setMimicFlashlightGlint, transformMimic } from './EntityBuilder';
+import { getLang, Lang } from './i18n';
 import { pickRandomVisitor, VISITOR_PROFILES } from './VisitorData';
 import {
   DIFFICULTY_CONFIGS,
@@ -120,6 +121,7 @@ export class ElevatorGame {
   private rightDoorClosed = false;
   private headYaw = 0;
   private muted = false;
+  private lang: Lang = getLang();
   private storyRadioSent = new Set<number>();
   private keys = new Set<string>();
 
@@ -194,6 +196,10 @@ export class ElevatorGame {
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
     });
+  }
+
+  public setLanguage(lang: Lang): void {
+    this.lang = lang;
   }
 
   public setVolume(v: number): void {
@@ -287,9 +293,12 @@ export class ElevatorGame {
     this.ui.onVisitorChange(null);
     this.ui.onDualVisitorChange(null);
     this.ui.onSideDoorsChange(false, false);
+    const isEn = this.lang === 'en';
     this.ui.onRadioChange({
-      sender: 'ŞEF KEMAL (TELSİZ)',
-      message: 'TESİS-09 alarmda! Ziyaretçi yaka numaralarını telsiz listemle karşılaştır.',
+      sender: isEn ? 'CHIEF KEMAL (RADIO)' : 'ŞEF KEMAL (TELSİZ)',
+      message: isEn
+        ? 'FACILITY-09 on lockdown! Cross-check visitor badge IDs with my radio manifest.'
+        : 'TESİS-09 alarmda! Ziyaretçi yaka numaralarını telsiz listemle karşılaştır.',
       warning: true,
     });
     this.ui.onRepairStateChange(false, 0, 100);
@@ -332,9 +341,12 @@ export class ElevatorGame {
     this.ui.onVisitorChange(null);
     this.ui.onDualVisitorChange(null);
     this.ui.onSideDoorsChange(false, false);
+    const isEn = this.lang === 'en';
     this.ui.onRadioChange({
-      sender: 'ŞEF KEMAL (TELSİZ)',
-      message: 'TESİS-09 alarmda! Ziyaretçi yaka numaralarını telsiz listemle karşılaştır.',
+      sender: isEn ? 'CHIEF KEMAL (RADIO)' : 'ŞEF KEMAL (TELSİZ)',
+      message: isEn
+        ? 'FACILITY-09 on lockdown! Cross-check visitor badge IDs with my radio manifest.'
+        : 'TESİS-09 alarmda! Ziyaretçi yaka numaralarını telsiz listemle karşılaştır.',
       warning: true,
     });
     this.ui.onRepairStateChange(false, 0, 100);
@@ -704,14 +716,18 @@ export class ElevatorGame {
     this.sound.playRadioStatic();
     this.scene.setSideBeacon('left', plan.doorSide === 'left');
     this.scene.setSideBeacon('right', plan.doorSide === 'right');
+    const isEn = this.lang === 'en';
+    const sender = isEn ? 'CHIEF KEMAL (RADIO)' : 'ŞEF KEMAL (TELSİZ)';
 
     if (plan.kind === 'visitor' && plan.visitorProfile) {
       const p = plan.visitorProfile;
       if (p.isHuman) {
         this.scene.setRadioLed(false);
         this.ui.onRadioChange({
-          sender: 'ŞEF KEMAL (TELSİZ)',
-          message: `${plan.floor}. katta personel ${p.name} (${p.badgeId}) tahliye bekliyor. Kimlik doğrulandı.`,
+          sender,
+          message: isEn
+            ? `Floor ${plan.floor}: staff ${p.name} (${p.badgeId}) awaiting evac. ID verified.`
+            : `${plan.floor}. katta personel ${p.name} (${p.badgeId}) tahliye bekliyor. Kimlik doğrulandı.`,
           verifiedName: p.name,
           verifiedBadge: p.badgeId,
           warning: false,
@@ -719,9 +735,11 @@ export class ElevatorGame {
       } else {
         this.scene.setRadioLed(true);
         this.ui.onRadioChange({
-          sender: 'ŞEF KEMAL (TELSİZ)',
-          message: `UYARI! ${plan.floor}. katta ${p.badgeId} kodlu kayıt YOK veya KARANTİNA İHLALİ! Sakın içeri alma!`,
-          verifiedBadge: 'GEÇERSİZ',
+          sender,
+          message: isEn
+            ? `WARNING! No valid record for ${p.badgeId} on Floor ${plan.floor}! Do NOT let them in!`
+            : `UYARI! ${plan.floor}. katta ${p.badgeId} kodlu kayıt YOK veya KARANTİNA İHLALİ! Sakın içeri alma!`,
+          verifiedBadge: isEn ? 'INVALID' : 'GEÇERSİZ',
           warning: true,
         });
       }
@@ -733,8 +751,10 @@ export class ElevatorGame {
       if (realHuman) {
         this.scene.setRadioLed(true);
         this.ui.onRadioChange({
-          sender: 'ŞEF KEMAL (TELSİZ)',
-          message: `${plan.floor}. katta tek yetkili personel: ${realHuman.name} (${realHuman.badgeId}). Diğerini vur veya engelle!`,
+          sender,
+          message: isEn
+            ? `Floor ${plan.floor}: ONLY authorized staff is ${realHuman.name} (${realHuman.badgeId}). Shoot or block the other!`
+            : `${plan.floor}. katta tek yetkili personel: ${realHuman.name} (${realHuman.badgeId}). Diğerini vur veya engelle!`,
           verifiedName: realHuman.name,
           verifiedBadge: realHuman.badgeId,
           warning: true,
@@ -744,13 +764,17 @@ export class ElevatorGame {
     }
 
     if (plan.doorSide === 'left' || plan.doorSide === 'right') {
-      const dirLabel = plan.doorSide === 'left' ? 'SOL' : 'SAĞ';
+      const dirLabel = isEn
+        ? plan.doorSide === 'left' ? 'LEFT' : 'RIGHT'
+        : plan.doorSide === 'left' ? 'SOL' : 'SAĞ';
       const keyLabel = plan.doorSide === 'left' ? '1' : '2';
       this.sound.playSideAlertBeep();
       this.scene.setRadioLed(true);
       this.ui.onRadioChange({
-        sender: 'ŞEF KEMAL (TELSİZ)',
-        message: `DİKKAT! ${dirLabel} yan kapı sensöründe hareket var! [${keyLabel}] ile yan kapıyı kontrol et!`,
+        sender,
+        message: isEn
+          ? `ALERT! Motion detected at ${dirLabel} side gate! Check with [${keyLabel}]!`
+          : `DİKKAT! ${dirLabel} yan kapı sensöründe hareket var! [${keyLabel}] ile yan kapıyı kontrol et!`,
         warning: true,
       });
       return;
@@ -759,8 +783,10 @@ export class ElevatorGame {
     if (plan.kind === 'human' || plan.kind === 'crowd_humans') {
       this.scene.setRadioLed(false);
       this.ui.onRadioChange({
-        sender: 'ŞEF KEMAL (TELSİZ)',
-        message: `${plan.floor}. katta sivil/personel tespit edildi. Ön kapıyı açık tut.`,
+        sender,
+        message: isEn
+          ? `Floor ${plan.floor}: civilians/staff detected. Keep the front door open.`
+          : `${plan.floor}. katta sivil/personel tespit edildi. Ön kapıyı açık tut.`,
         warning: false,
       });
       return;
@@ -769,8 +795,10 @@ export class ElevatorGame {
     if (plan.kind === 'empty') {
       this.scene.setRadioLed(false);
       this.ui.onRadioChange({
-        sender: 'ŞEF KEMAL (TELSİZ)',
-        message: `${plan.floor}. kat sessiz... Yine de yan kapıları kontrol et.`,
+        sender,
+        message: isEn
+          ? `Floor ${plan.floor} is quiet... Still keep an eye on the side gates.`
+          : `${plan.floor}. kat sessiz... Yine de yan kapıları kontrol et.`,
         warning: false,
       });
       return;
@@ -778,8 +806,10 @@ export class ElevatorGame {
 
     this.scene.setRadioLed(true);
     this.ui.onRadioChange({
-      sender: 'ŞEF KEMAL (TELSİZ)',
-      message: `TEHLİKE! ${plan.floor}. katta kaçak DENEK sinyali! Flaş [F] ve Tüfek [Q] hazır olsun!`,
+      sender,
+      message: isEn
+        ? `DANGER! Escaped SUBJECT signal on Floor ${plan.floor}! Ready Flashlight [F] & Shotgun [Q]!`
+        : `TEHLİKE! ${plan.floor}. katta kaçak DENEK sinyali! Flaş [F] ve Tüfek [Q] hazır olsun!`,
       warning: true,
     });
   }

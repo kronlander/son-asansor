@@ -20,11 +20,15 @@
     <aside class="menu-sidebar">
       <div class="menu-eyebrow">
         <span class="rec-dot"></span>
-        <span>CAM 04 • TESİS-09 YERALTI BİYO-LAB</span>
+        <span id="menu-eyebrow-text">CAM 04 • TESİS-09 YERALTI BİYO-LAB</span>
+        <div class="lang-switch">
+          <button id="lang-tr" class="lang-btn active" type="button">TR</button>
+          <button id="lang-en" class="lang-btn" type="button">EN</button>
+        </div>
       </div>
 
-      <h1 class="menu-title">TESİS-09 <span>ASANSÖR</span></h1>
-      <p class="menu-sub">DENEK KAÇIŞI × TELSİZ DOĞRULAMA × FNAF KONTROLÜ</p>
+      <h1 id="menu-title" class="menu-title">TESİS-09 <span>ASANSÖR</span></h1>
+      <p id="menu-sub" class="menu-sub">DENEK KAÇIŞI × TELSİZ DOĞRULAMA × FNAF KONTROLÜ</p>
 
       <div id="best-record-pill" class="record-pill hidden">
         <span>EN İYİ DERECE:</span>
@@ -40,7 +44,7 @@
 
       <!-- Play Tab -->
       <div id="panel-play" class="tab-panel">
-        <p class="menu-desc">
+        <p id="menu-desc" class="menu-desc">
           Yeraltı biyo-laboratuvarında patlama oldu. Kaçan DENEK'ler insan kılığına giriyor!
           Sabit kabinden <b>A/D</b> ile sağa-sola bak, telsizden gelen yaka numaralarını doğrula
           ve <b>1 / SPACE / 2</b> ile kapıları yönet.
@@ -48,27 +52,27 @@
 
         <div class="diff-grid">
           <button id="diff-normal" class="diff-btn active" type="button">
-            <strong>NORMAL</strong>
-            <span>50 → 1. kat, dengeli tempo</span>
+            <strong id="diff-normal-title">NORMAL</strong>
+            <span id="diff-normal-sub">50 → 1. kat, dengeli tempo</span>
           </button>
           <button id="diff-nightmare" class="diff-btn" type="button">
-            <strong>KABUS (100. KAT)</strong>
-            <span>100 → 1. kat, zifiri koridor &amp; hızlı tehditler</span>
+            <strong id="diff-night-title">KABUS (100. KAT)</strong>
+            <span id="diff-night-sub">100 → 1. kat, zifiri koridor &amp; hızlı tehditler</span>
           </button>
         </div>
 
         <button id="btn-start" class="btn-primary" type="button">ASANSÖRÜ ÇALIŞTIR</button>
 
         <div class="volume-row">
-          <label for="opt-volume">Ses Seviyesi</label>
+          <label id="lbl-volume" for="opt-volume">Ses Seviyesi</label>
           <input id="opt-volume" type="range" min="0" max="1" step="0.05" value="0.75" />
         </div>
 
         <div class="controls-strip">
-          <span><b>A/D</b> Bak</span>
-          <span><b>1 / SPACE / 2</b> Kapılar</span>
-          <span><b>Q</b> Tüfek</span>
-          <span><b>F</b> Flaş</span>
+          <span id="ctrl-look"><b>A/D</b> Bak</span>
+          <span id="ctrl-doors"><b>1 / SPACE / 2</b> Kapılar</span>
+          <span id="ctrl-gun"><b>Q</b> Tüfek</span>
+          <span id="ctrl-flash"><b>F</b> Flaş</span>
         </div>
       </div>
 
@@ -158,8 +162,8 @@
     </aside>
 
     <div class="menu-right-badge">
-      <div class="live-cam-tag">● REC • KARANTİNA İHLALİ • TESİS-09</div>
-      <div class="live-cam-hint">Kabin İçi Kamera • Hareket Algılandı</div>
+      <div id="live-cam-tag" class="live-cam-tag">● REC • KARANTİNA İHLALİ • TESİS-09</div>
+      <div id="live-cam-hint" class="live-cam-hint">Kabin İçi Kamera • Hareket Algılandı</div>
     </div>
   </div>
 
@@ -167,26 +171,26 @@
   <div id="hud" class="hidden">
     <div class="hud-top">
       <div class="floor-pill">
-        <span class="label">KAT</span>
+        <span id="lbl-floor" class="label">KAT</span>
         <span id="hud-floor" class="value">50</span>
         <span id="hud-zone" class="zone-tag">APARTMAN KATI</span>
       </div>
 
       <div class="hud-stats">
         <div class="stat-chip">
-          <span>KURTARILAN</span>
+          <span id="lbl-saved">KURTARILAN</span>
           <span id="hud-saved" class="num">0</span>
         </div>
         <div class="stat-chip">
-          <span>DIŞARIDA KALAN</span>
+          <span id="lbl-locked">DIŞARIDA KALAN</span>
           <span id="hud-locked" class="num">0</span>
         </div>
         <div class="stat-chip">
-          <span>MERMİ</span>
+          <span id="lbl-ammo">MERMİ</span>
           <span id="hud-ammo" class="num">3</span>
         </div>
         <div class="stat-chip">
-          <span>FLAŞ</span>
+          <span id="lbl-flash">FLAŞ</span>
           <div class="battery-bar"><div id="hud-battery" class="battery-fill"></div></div>
         </div>
         <button id="btn-mute" class="stat-chip mute-chip" type="button">🔊 [M]</button>
@@ -281,19 +285,19 @@
   <!-- Opening Cinematic (EAS State Alert + Boarding) -->
   <div id="cinematic-overlay" class="hidden">
     <div id="eas-box" class="eas-box">
-      <div class="eas-bar">⚠ TESİS-09 ACİL KARANTİNA YAYINI • BİYOLOJİK PATLAMA ⚠</div>
+      <div id="eas-bar" class="eas-bar">⚠ TESİS-09 ACİL KARANTİNA YAYINI • BİYOLOJİK PATLAMA ⚠</div>
       <div class="eas-body">
-        <p class="eas-lead">TÜM TESİS-09 PERSONELİNİN DİKKATİNE</p>
-        <p>
+        <p id="eas-lead" class="eas-lead">TÜM TESİS-09 PERSONELİNİN DİKKATİNE</p>
+        <p id="eas-p1">
           Yeraltı deney sektöründe patlama meydana geldi. Kaçan <b>"DENEK"</b> vakaları
           personel kılığına girebilmektedir.
         </p>
-        <p>
+        <p id="eas-p2">
           Acil tahliye asansörüne binin. <b>A/D</b> ile yan kapıları kontrol edin,
           <b>Şef Kemal'in</b> telsiz listesiyle yaka numaralarını karşılaştırın!
         </p>
       </div>
-      <div class="eas-footer">YAYIN SONU • TAHLİYE BAŞLIYOR...</div>
+      <div id="eas-footer" class="eas-footer">YAYIN SONU • TAHLİYE BAŞLIYOR...</div>
     </div>
     <button id="btn-skip-cinematic" class="btn-skip-cin" type="button">GEÇ [SPACE]</button>
   </div>
@@ -308,19 +312,19 @@
 
       <div class="ending-stats">
         <div class="ending-stat">
-          <span>Kurtarılan Komşu</span>
+          <span id="lbl-end-saved">Kurtarılan Komşu</span>
           <strong id="end-saved">0</strong>
         </div>
         <div class="ending-stat">
-          <span>Dışarıda Kilitlenen</span>
+          <span id="lbl-end-locked">Dışarıda Kilitlenen</span>
           <strong id="end-locked">0</strong>
         </div>
         <div class="ending-stat">
-          <span>Engellenen / Vurulan Yaratık</span>
+          <span id="lbl-end-blocked">Engellenen / Vurulan Yaratık</span>
           <strong id="end-blocked">0</strong>
         </div>
         <div class="ending-stat">
-          <span>Vurulan Masum</span>
+          <span id="lbl-end-innocents">Vurulan Masum</span>
           <strong id="end-innocents">0</strong>
         </div>
       </div>
